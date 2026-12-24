@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/game_audio.dart';
 import '../domain/battle.dart';
 import '../domain/question.dart';
 import 'battlefield.dart';
@@ -84,9 +85,31 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  /// What plays at which second of the charge.
+  static const _cues = [
+    (0.0, Sfx.horn),
+    (.15, Sfx.charge),
+    (BattlefieldPainter.clash, Sfx.clash),
+    (BattlefieldPainter.cheerFrom, Sfx.victory),
+  ];
+  var _cue = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _charge.addListener(() {
+      while (_charge.isAnimating &&
+          _cue < _cues.length &&
+          _seconds >= _cues[_cue].$1) {
+        GameAudio.instance.play(_cues[_cue++].$2);
+      }
+    });
+  }
+
   Future<void> _answer(String choice) async {
     if (_waiting != null || _correct || _failed) return;
     setState(() => _waiting = choice);
+    GameAudio.instance.play(Sfx.select);
     if (!_still) {
       await Future<void>.delayed(const Duration(milliseconds: 850));
       if (!mounted) return;
@@ -96,10 +119,18 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
       _waiting = null;
       _correct = result == AnswerResult.correct;
     });
+    GameAudio.instance.play(
+      !_correct
+          ? Sfx.wrong
+          : _question.lock
+          ? Sfx.unlock
+          : Sfx.correct,
+    );
     if (_correct) {
       if (!_still) {
         await Future<void>.delayed(const Duration(milliseconds: 550));
         if (!mounted) return;
+        GameAudio.instance.music(null);
         await _charge.forward(from: 0).orCancel.catchError((_) {});
         if (!mounted) return;
       }
@@ -242,7 +273,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
   Widget _panels(Size size) {
     // On narrow screens the question drops below the counters.
     final narrow = size.width < 760;
-    final side = narrow ? 0.0 : min(230.0, (size.width - 400) / 2);
+    final side = narrow ? 0.0 : min(236.0, (size.width - 380) / 2);
     final bar = narrow ? 50.0 : 0.0;
     return Column(
       children: [
@@ -384,6 +415,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
       child: GameButton(
         color: color,
         ink: ink,
+        sound: null,
         padding: const EdgeInsets.fromLTRB(9, 9, 12, 9),
         onTap: wrong || _waiting != null || _correct
             ? null
@@ -455,6 +487,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
             width: 170,
             child: GameButton.text(
               _waiting != null ? 'Dönüyor…' : 'Kilidi dene',
+              sound: null,
               onTap: busy || tried ? null : () => _answer(value),
             ),
           ),
@@ -540,7 +573,10 @@ class _Wheel extends StatelessWidget {
         color: Palette.ink,
         onPressed: onChanged == null
             ? null
-            : () => onChanged!((digit + change) % 10),
+            : () {
+                GameAudio.instance.play(Sfx.wheel);
+                onChanged!((digit + change) % 10);
+              },
         icon: Icon(icon),
       ),
     ),
