@@ -16,6 +16,7 @@ class DuelView extends StatefulWidget {
     required this.battle,
     required this.onWon,
     required this.onContinue,
+    this.onAnswered,
     super.key,
   });
 
@@ -26,6 +27,9 @@ class DuelView extends StatefulWidget {
 
   /// Called once the solution has been read.
   final VoidCallback onContinue;
+
+  /// Called right after every answer.
+  final VoidCallback? onAnswered;
 
   @override
   State<DuelView> createState() => _DuelViewState();
@@ -115,6 +119,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
       if (!mounted) return;
     }
     final result = _battle.answer(choice);
+    widget.onAnswered?.call();
     setState(() {
       _waiting = null;
       _correct = result == AnswerResult.correct;

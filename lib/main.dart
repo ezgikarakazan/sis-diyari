@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'audio/device_audio.dart';
 import 'audio/game_audio.dart';
+import 'data/progress_store.dart';
 import 'ui/camp_screen.dart';
-import 'ui/story_screen.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
@@ -14,12 +14,39 @@ Future<void> main() async {
     DeviceOrientation.landscapeRight,
   ]);
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-  GameAudio.instance = DeviceAudio();
-  runApp(const SisDiyariApp());
+  final store = await DeviceProgressStore.open();
+  final audio = DeviceAudio();
+  audio.muted.value = store.value.muted;
+  GameAudio.instance = audio;
+  runApp(SisDiyariApp(store: store));
 }
 
-class SisDiyariApp extends StatelessWidget {
-  const SisDiyariApp({super.key});
+class SisDiyariApp extends StatefulWidget {
+  const SisDiyariApp({required this.store, super.key});
+
+  final ProgressStore store;
+
+  @override
+  State<SisDiyariApp> createState() => _SisDiyariAppState();
+}
+
+class _SisDiyariAppState extends State<SisDiyariApp> {
+  final _muted = GameAudio.instance.muted;
+
+  @override
+  void initState() {
+    super.initState();
+    _muted.addListener(_rememberMute);
+  }
+
+  @override
+  void dispose() {
+    _muted.removeListener(_rememberMute);
+    super.dispose();
+  }
+
+  void _rememberMute() =>
+      widget.store.update((now) => now.copyWith(muted: _muted.value));
 
   @override
   Widget build(BuildContext context) => MaterialApp(
@@ -27,13 +54,10 @@ class SisDiyariApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
     builder: (context, child) => _LandscapeOnly(child: child!),
-    home: Builder(
-      builder: (context) => StoryScreen(
-        onDone: () => Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(builder: (_) => const CampScreen()),
-        ),
-      ),
-    ),
+    // The story plays by itself only the first time.
+    home: widget.store.value.storySeen
+        ? CampScreen(store: widget.store)
+        : OpeningStory(store: widget.store),
   );
 }
 
