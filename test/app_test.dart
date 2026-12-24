@@ -1,0 +1,110 @@
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sis_diyari/content/fraction_castle.dart';
+import 'package:sis_diyari/domain/battle.dart';
+import 'package:sis_diyari/main.dart';
+import 'package:sis_diyari/ui/battle_screen.dart';
+import 'package:sis_diyari/ui/theme.dart';
+
+/// Scenes never stop moving, so motion is turned off in tests.
+void stopMotion(WidgetTester tester) {
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+}
+
+void main() {
+  testWidgets('story ends, battle starts from camp and a question opens', (
+    tester,
+  ) async {
+    stopMotion(tester);
+    await tester.pumpWidget(const SisDiyariApp());
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.text('Devam'));
+      await tester.pumpAndSettle();
+    }
+    expect(find.textContaining('on köylü'), findsOneWidget);
+    await tester.tap(find.text('Yola çık!'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Haritayı aç'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kolay'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('?'), findsWidgets);
+  });
+
+  testWidgets('story can be skipped', (tester) async {
+    stopMotion(tester);
+    await tester.pumpWidget(const SisDiyariApp());
+    await tester.tap(find.text('Atla'));
+    await tester.pumpAndSettle();
+    expect(find.text('5. Diyar, Son Kamp'), findsOneWidget);
+  });
+
+  testWidgets('a full battle is playable on a small screen with large text', (
+    tester,
+  ) async {
+    stopMotion(tester);
+    tester.view
+      ..physicalSize = const Size(568, 320)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final battle = Battle(castle: fractionCastle, gold: 0, random: Random(3));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(),
+        home: BattleScreen(battle: battle),
+      ),
+    );
+
+    Future<void> tapText(String text) async {
+      final target = find.text(text);
+      await tester.scrollUntilVisible(
+        target,
+        60,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    // Miss one question twice to see the solution.
+    await tapText('Orta');
+    for (var i = 0; i < 2; i++) {
+      final q = battle.question!;
+      await tapText(
+        q.choices.firstWhere(
+          (c) => c != q.answer && !battle.wrongChoices.contains(c),
+        ),
+      );
+    }
+    expect(battle.phase, BattlePhase.solution);
+    await tapText('Anladım');
+
+    while (!battle.atGate) {
+      await tapText('Zor');
+      await tapText(battle.question!.answer);
+    }
+    await tapText('Kapıdaki bilmeceyi dinle');
+    final digits = battle.question!.answer.split('').map(int.parse).toList();
+    for (final (i, name) in ['Onlar', 'Birler'].indexed) {
+      final arrow = find.byKey(ValueKey('$name basamağı artır'));
+      for (var n = 0; n < digits[i]; n++) {
+        await tester.ensureVisible(arrow);
+        await tester.pumpAndSettle();
+        await tester.tap(arrow);
+        await tester.pumpAndSettle();
+      }
+    }
+    await tapText('Kilidi dene');
+    expect(find.text('Kesir Köprüsü kurtuldu!'), findsOneWidget);
+    expect(battle.stars, 2);
+  });
+}
