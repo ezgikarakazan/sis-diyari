@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/game_audio.dart';
 import '../content/fraction_castle.dart';
 import '../domain/battle.dart';
 import 'battle_screen.dart';
@@ -23,6 +24,12 @@ class _CampScreenState extends State<CampScreen> {
   int _secured = 0;
   int _bestStars = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    GameAudio.instance.music(Music.camp);
+  }
+
   Future<void> _march() async {
     final battle = Battle(
       castle: fractionCastle,
@@ -34,6 +41,7 @@ class _CampScreenState extends State<CampScreen> {
       MaterialPageRoute(builder: (_) => BattleScreen(battle: battle)),
     );
     if (!mounted) return;
+    GameAudio.instance.music(Music.camp);
     setState(() {
       _gold = battle.gold;
       _army = battle.army;
@@ -130,6 +138,8 @@ class _CampScreenState extends State<CampScreen> {
           shadows: _shadow,
         ),
       ),
+      SizedBox(height: 6),
+      SoundButton(),
     ],
   );
 

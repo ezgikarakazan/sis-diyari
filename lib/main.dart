@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'audio/device_audio.dart';
+import 'audio/game_audio.dart';
 import 'ui/camp_screen.dart';
 import 'ui/story_screen.dart';
 import 'ui/theme.dart';
@@ -12,6 +14,7 @@ Future<void> main() async {
     DeviceOrientation.landscapeRight,
   ]);
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  GameAudio.instance = DeviceAudio();
   runApp(const SisDiyariApp());
 }
 

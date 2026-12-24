@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/game_audio.dart';
 import '../domain/battle.dart';
 import '../domain/question.dart';
 import 'conquest_map.dart';
@@ -41,6 +42,25 @@ class _BattleScreenState extends State<BattleScreen>
   double get _position =>
       _from + (_to - _from) * Curves.easeInOut.transform(_march.value);
 
+  /// Plays once whenever the army enters a new region.
+  var _entered = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    GameAudio.instance.music(Music.map);
+    _march.addListener(() {
+      if (!_marching) return;
+      final region = _position.ceil();
+      if (region > _entered) {
+        _entered = region;
+        GameAudio.instance
+          ..play(Sfx.march)
+          ..play(Sfx.region);
+      }
+    });
+  }
+
   @override
   void dispose() {
     _march.dispose();
@@ -51,11 +71,13 @@ class _BattleScreenState extends State<BattleScreen>
   void _choose(Difficulty difficulty) => setState(() {
     _battle.choose(difficulty);
     _duel = true;
+    GameAudio.instance.music(Music.question);
   });
 
   void _openGate() => setState(() {
     _battle.openGate();
     _duel = true;
+    GameAudio.instance.music(Music.question);
   });
 
   Future<void> _celebrate() async {
@@ -63,6 +85,9 @@ class _BattleScreenState extends State<BattleScreen>
     final target = won ? ConquestMap.gate.toDouble() : _battle.steps.toDouble();
     final gained = target - _to;
     final joined = _battle.army - _armyShown;
+    GameAudio.instance
+      ..music(won ? null : Music.map)
+      ..play(Sfx.coins);
     final still = MediaQuery.disableAnimationsOf(context);
     setState(() {
       _duel = false;
@@ -90,11 +115,14 @@ class _BattleScreenState extends State<BattleScreen>
     await _march.forward().orCancel.catchError((_) {});
     if (!mounted) return;
     setState(() => _marching = false);
-    if (won) _party.forward(from: 0);
+    if (!won) return;
+    GameAudio.instance.play(Sfx.freed);
+    _party.forward(from: 0);
   }
 
   void _afterSolution() => setState(() {
     _battle.continueAfterSolution();
+    GameAudio.instance.music(Music.map);
     _duel = false;
     _news = _battle.atGate
         ? 'Kilit değişti. Yeni bilmeceyi dinleyelim!'
@@ -375,6 +403,8 @@ class _TopBar extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(width: 8),
+        const SoundButton(),
         const SizedBox(width: 8),
         Expanded(
           child: FittedBox(
