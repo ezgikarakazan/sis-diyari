@@ -70,9 +70,18 @@ flutter run
 flutter test
 ```
 
-To try it on an Android phone without installing Flutter, open the latest run
-under **Actions** on GitHub, download `sis-diyari-android` and install the APK
-inside.
+To try it without installing Flutter, open the latest run under **Actions** on
+GitHub and download the build for your device:
+
+| Download | Contents |
+| --- | --- |
+| `sis-diyari-android` | An APK for Android phones and tablets |
+| `sis-diyari-windows` | A setup file for Windows 10 and later |
+| `sis-diyari-mac` | A disk image for macOS |
+
+These builds are not signed for a store, so each system warns before the first
+start. For the browser, run `flutter build web`. On bigger screens the game shows
+the same picture, larger.
 
 ## Code layout
 

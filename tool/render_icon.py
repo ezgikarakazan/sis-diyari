@@ -4,6 +4,7 @@ A lantern in the fog. Needs build/tool/libbuilding.so, see tool/README.md.
 """
 import ctypes, json, os
 import cv2, numpy as np
+from PIL import Image
 
 L = ctypes.CDLL('build/tool/libbuilding.so')
 L.render.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
@@ -65,6 +66,9 @@ ios = 'ios/Runner/Assets.xcassets/AppIcon.appiconset'
 for i in json.load(open(f'{ios}/Contents.json'))['images']:
     if 'filename' in i:
         write(f"{ios}/{i['filename']}", full, round(float(i['size'].split('x')[0]) * int(i['scale'][0])))
+for n in (16, 32, 64, 128, 256, 512, 1024):
+    write(f'macos/Runner/Assets.xcassets/AppIcon.appiconset/app_icon_{n}.png', full, n)
+Image.fromarray(full[..., ::-1]).save('windows/runner/resources/app_icon.ico', sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
 for n in (192, 512):
     write(f'web/icons/Icon-{n}.png', full, n)
     write(f'web/icons/Icon-maskable-{n}.png', safe, n)

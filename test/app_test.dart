@@ -609,4 +609,44 @@ void main() {
     await tester.tap(find.text('Tamam'));
     expect(answer, question.answer);
   });
+
+  testWidgets('big and tall windows show the same picture, larger', (
+    tester,
+  ) async {
+    stopMotion(tester);
+    for (final size in const [
+      Size(1920, 1080),
+      Size(1280, 720),
+      Size(720, 900),
+      Size(2560, 800),
+    ]) {
+      phone(tester, size: size);
+      final store = ProgressStore(const Progress(storySeen: true));
+      await tester.pumpWidget(SisDiyariApp(key: ValueKey(size), store: store));
+      await tapOn(tester, find.text('Haritayı aç'));
+      await tapOn(tester, find.text('Orta'));
+      final battle = tester
+          .widget<BattleScreen>(find.byType(BattleScreen))
+          .battle;
+      await reply(tester, battle);
+      expect(battle.steps, 2, reason: '$size');
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('a phone held upright is asked to turn, and keeps its place', (
+    tester,
+  ) async {
+    stopMotion(tester);
+    phone(tester, size: const Size(844, 390));
+    final store = ProgressStore(const Progress(storySeen: true));
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    await tapOn(tester, find.text('Haritayı aç'));
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('yan çevirelim'), findsOneWidget);
+    tester.view.physicalSize = const Size(844, 390);
+    await tester.pumpAndSettle();
+    expect(find.byType(BattleScreen), findsOneWidget);
+  });
 }
