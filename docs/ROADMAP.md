@@ -1,0 +1,56 @@
+# Roadmap to the first release
+
+The first release answers one question: **after freeing one castle, does a child
+start the next one unprompted?** Work through the list from top to bottom. Tick
+an item in the same pull request that finishes it.
+
+## Game rules that must not change
+
+- No time pressure, no chat, no ads, no purchases and no personal data.
+- Mistakes teach: a hint and a second try first, then a short solution.
+- Soldiers and freed land are never taken away. A wrong answer costs 1 gold and
+  gold never drops below zero.
+- Nobody dies. The enemy is a fog that makes people forget, not other people.
+- Hard questions stay open to everyone.
+- Everything the player reads is in Turkish. Code, docs and commits are in
+  English.
+- Questions are original, part of the scene, and drafts until a teacher
+  approves them.
+
+## Done
+
+- [x] Opening story, conquest map, army battles, music and sound
+- [x] Saved progress
+- [x] Maths castle 1: Kesir Köprüsü (Sayılar ve Nicelikler 2)
+- [x] Turkish castle 1: Oyun Meydanı (Oyun Dünyası)
+- [x] Choosing a castle at camp
+
+## To do
+
+1. [ ] A map of its own for every castle, so a second castle feels like a new
+   place
+2. [ ] Maths castle 2: natural numbers and operations (Sayılar ve Nicelikler 1)
+3. [ ] Turkish castle 2: feelings, cause and effect, main idea (Duygularımı
+   Tanıyorum)
+4. [ ] At least 60 different questions per castle, 20 at each difficulty,
+   checked by tests
+5. [ ] Two unit abilities, once per battle each: archers remove a wrong choice,
+   shield bearers add a shield
+6. [ ] Two buildings bought with gold: the library (missed topics return there
+   for extra gold) and the barracks (opens the unit abilities)
+7. [ ] Missed topics return the next day and three days later, and count as
+   learned after correct answers on two different days
+8. [ ] New question types: drag to match, put in order
+9. [ ] Difficulty that quietly follows the last five answers
+10. [ ] Regions as a land map with every castle on it, and a short ending once
+    all four castles are free
+11. [ ] App icon, launch screen, and an accessibility and performance pass
+12. [ ] A final full playthrough and bug fixes
+
+## Needs a person
+
+- [ ] Teacher approval of all questions
+- [ ] A test on real phones, including an older one
+- [ ] Terms of use for the generated pictures, and the final licence choice
+- [ ] Pictures for the bridge engineer, Kesir Köprüsü and Sözvadi
+- [ ] A trial with 5–10 fifth graders, with their parents' permission

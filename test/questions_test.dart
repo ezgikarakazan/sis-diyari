@@ -1,7 +1,9 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sis_diyari/content/castles.dart';
 import 'package:sis_diyari/content/fraction_castle.dart';
+import 'package:sis_diyari/content/word_castle.dart';
 import 'package:sis_diyari/domain/question.dart';
 
 /// Numeric value of a choice: "3/4" -> 0.75, "12" -> 12.
@@ -30,16 +32,58 @@ double solve(String id, Question q) {
 }
 
 void main() {
-  test('every topic has questions at all three difficulties', () {
-    final topics = fractionCastle.templates.map((t) => t.topic).toSet();
-    for (final topic in topics) {
-      expect(
-        fractionCastle.templates
-            .where((t) => t.topic == topic)
-            .map((t) => t.difficulty)
-            .toSet(),
-        Difficulty.values.toSet(),
-      );
+  for (final castle in castles) {
+    test('${castle.name}: every topic has all three difficulties', () {
+      for (final topic in castle.templates.map((t) => t.topic).toSet()) {
+        expect(
+          castle.templates
+              .where((t) => t.topic == topic)
+              .map((t) => t.difficulty)
+              .toSet(),
+          Difficulty.values.toSet(),
+        );
+      }
+    });
+
+    test('${castle.name}: at least 20 different questions per difficulty', () {
+      for (final difficulty in Difficulty.values) {
+        final seen = {
+          for (final t in castle.templates)
+            if (t.difficulty == difficulty)
+              for (var seed = 0; seed < 400; seed++)
+                () {
+                  final q = t.build(Random(seed));
+                  return '${q.scene}|${q.prompt}|${q.answer}';
+                }(),
+        };
+        expect(seen.length, greaterThanOrEqualTo(20), reason: difficulty.label);
+      }
+    });
+  }
+
+  test('ids are unique', () {
+    final ids = [
+      for (final castle in castles) ...[
+        castle.id,
+        for (final t in castle.templates) t.id,
+      ],
+    ];
+    expect(ids.toSet(), hasLength(ids.length));
+  });
+
+  test('word questions offer four choices of the same casing', () {
+    bool capital(String s) => s[0] == s[0].toUpperCase();
+    for (final build in [
+      for (final t in wordCastle.templates) t.build,
+      wordCastle.riddle,
+    ]) {
+      for (var seed = 0; seed < 400; seed++) {
+        final q = build(Random(seed));
+        expect(q.choices, hasLength(4));
+        // A lone capital would give the answer away.
+        expect(q.choices.map(capital).toSet(), hasLength(1), reason: q.scene);
+        expect(q.choices.every((c) => c.length <= 30), isTrue);
+      }
     }
   });
 

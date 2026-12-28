@@ -374,9 +374,13 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     );
   }
 
-  /// Choices sit in one row, or in two rows of two while the hint is open.
+  /// Words need more room than numbers do.
+  late final bool _wordy = _question.choices.any((c) => c.length > 5);
+
+  /// Choices sit in one row, or in two rows of two when they are long or the
+  /// hint is open.
   Widget _choices(bool stacked) {
-    final perRow = stacked ? 2 : 4;
+    final perRow = stacked || _wordy ? 2 : 4;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -454,8 +458,8 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
               child: Text(
                 label,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 25,
+                style: TextStyle(
+                  fontSize: _wordy ? 18 : 25,
                   fontWeight: FontWeight.w800,
                 ),
               ),

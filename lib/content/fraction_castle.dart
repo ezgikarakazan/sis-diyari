@@ -9,6 +9,8 @@ final fractionCastle = Castle(
   name: 'Kesir Köprüsü',
   region: 'Sayıtaş Dağları',
   unit: 'Sayılar ve Nicelikler 2',
+  before: 'Köprüde nöbetçiler var Komutanım. Sayacaktım da… sayıları unuttum.',
+  after: 'Köprü kurtuldu Komutanım! Köylüler sizi hatırlıyor. Ben de… sanırım.',
   templates: const [
     QuestionTemplate(
       id: 'amount-easy',
