@@ -218,7 +218,7 @@ class _LandMapScreenState extends State<LandMapScreen>
     return Positioned(
       left: at.dx * s.width - width / 2,
       // The label sits under the castle.
-      top: at.dy * s.height - (icon == null ? 34 : 20),
+      top: at.dy * s.height - (icon == null ? 34 : 32),
       width: width,
       child: Semantics(
         button: true,
@@ -230,7 +230,10 @@ class _LandMapScreenState extends State<LandMapScreen>
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: Padding(
-            padding: EdgeInsets.only(top: icon == null ? 44 : 0),
+            // Never smaller than a fingertip.
+            padding: icon == null
+                ? const EdgeInsets.only(top: 44)
+                : const EdgeInsets.symmetric(vertical: 12),
             child: AnimatedBuilder(
               animation: _clock,
               builder: (_, child) => Transform.scale(

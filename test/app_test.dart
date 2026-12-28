@@ -455,36 +455,55 @@ void main() {
     }
   });
 
-  testWidgets('freeing the last castle plays the ending once', (tester) async {
+  testWidgets('the whole game is playable, from the story to the ending', (
+    tester,
+  ) async {
     stopMotion(tester);
-    phone(tester, size: const Size(844, 390));
-    final store = ProgressStore(
-      Progress(
-        army: 300,
-        storySeen: true,
-        castles: {
-          for (final castle in castles.skip(1))
-            castle.id: const CastleProgress(securedRegions: 9, bestStars: 3),
-        },
-      ),
-    );
+    phone(tester, size: const Size(740, 360));
+    final store = ProgressStore();
     await tester.pumpWidget(SisDiyariApp(store: store));
-    await tapOn(tester, find.text('Haritayı aç'));
-    final battle = tester
-        .widget<BattleScreen>(find.byType(BattleScreen))
-        .battle;
-    while (!battle.atGate) {
-      await tapOn(tester, find.text('Zor'));
-      await reply(tester, battle);
+    for (var i = 0; i < 5; i++) {
+      await tapOn(tester, find.text('Devam'));
     }
-    await tapOn(tester, find.text('Kapıdaki bilmeceyi dinle'));
-    for (final (i, name) in ['Onlar', 'Birler'].indexed) {
-      for (var n = 0; n < int.parse(battle.question!.answer[i]); n++) {
-        await tapOn(tester, find.byKey(ValueKey('$name basamağı artır')));
+    await tapOn(tester, find.text('Yola çık!'));
+
+    for (final (turn, castle) in castles.indexed) {
+      expect(find.text(castle.name), findsOneWidget);
+      await tapOn(tester, find.text('Haritayı aç'));
+      final battle = tester
+          .widget<BattleScreen>(find.byType(BattleScreen))
+          .battle;
+      // One slip, then one question missed twice.
+      for (final mistakes in [1, 2]) {
+        await tapOn(tester, find.text(Difficulty.values[turn % 3].label));
+        for (var i = 0; i < mistakes; i++) {
+          await reply(tester, battle, right: false);
+        }
+        mistakes == 1
+            ? await reply(tester, battle)
+            : await tapOn(tester, find.text('Anladım'));
       }
+      while (!battle.atGate) {
+        final level = Difficulty.values[battle.steps % 3];
+        await tapOn(tester, find.text(level.label));
+        await reply(tester, battle);
+      }
+      await tapOn(tester, find.text('Kapıdaki bilmeceyi dinle'));
+      if (battle.question!.lock) {
+        for (final (i, name) in ['Onlar', 'Birler'].indexed) {
+          for (var n = 0; n < int.parse(battle.question!.answer[i]); n++) {
+            await tapOn(tester, find.byKey(ValueKey('$name basamağı artır')));
+          }
+        }
+        await tapOn(tester, find.text('Kilidi dene'));
+      } else {
+        await reply(tester, battle);
+      }
+      expect(find.text('${castle.name} kurtuldu!'), findsOneWidget);
+      expect(battle.stars, 2);
+      await tapOn(tester, find.text('Kampa dön'));
     }
-    await tapOn(tester, find.text('Kilidi dene'));
-    await tapOn(tester, find.text('Kampa dön'));
+
     expect(find.textContaining('Dört kalenin kandilleri'), findsOneWidget);
     for (var i = 0; i < 4; i++) {
       await tapOn(tester, find.text('Devam'));
@@ -492,6 +511,60 @@ void main() {
     await tapOn(tester, find.text('Kampa dön'));
     expect(find.text('5. Diyar, Son Kamp'), findsOneWidget);
     expect(store.value.endingSeen, isTrue);
+    expect(store.value.pages, hasLength(castles.length));
+    expect(
+      store.value.army,
+      BattleRules.startingArmy +
+          castles.fold(0, (sum, c) => sum + c.villagers + 80),
+    );
+
+    // The ending does not play by itself a second time.
+    await tapOn(tester, find.text('Yeniden savaş'));
+    await tapOn(tester, find.byTooltip('Kampa dön'));
+    expect(find.text('5. Diyar, Son Kamp'), findsOneWidget);
+  });
+
+  testWidgets('every screen has labelled, large and readable controls', (
+    tester,
+  ) async {
+    stopMotion(tester);
+    phone(tester, size: const Size(844, 390));
+    final semantics = tester.ensureSemantics();
+    Future<void> check(String screen) async {
+      await expectLater(
+        tester,
+        meetsGuideline(androidTapTargetGuideline),
+        reason: screen,
+      );
+      await expectLater(
+        tester,
+        meetsGuideline(labeledTapTargetGuideline),
+        reason: screen,
+      );
+    }
+
+    await tester.pumpWidget(
+      SisDiyariApp(
+        store: ProgressStore(
+          const Progress(
+            gold: 120,
+            storySeen: true,
+            buildings: {Building.barracks},
+          ),
+        ),
+      ),
+    );
+    await check('camp');
+    for (final place in ['Şehir', 'Diyar haritası']) {
+      await tapOn(tester, find.text(place));
+      await check(place);
+      await tapOn(tester, find.byTooltip('Kampa dön'));
+    }
+    await tapOn(tester, find.text('Haritayı aç'));
+    await check('map');
+    await tapOn(tester, find.text('Orta'));
+    await check('question');
+    semantics.dispose();
   });
 
   testWidgets('pieces can be dragged into slots and swapped', (tester) async {

@@ -12,14 +12,21 @@ Turkish.
 | --- | --- | --- |
 | ![The map lighting up region by region](docs/map.jpg) | ![A question asked between the army and the fog creatures](docs/question.jpg) | ![The army after winning](docs/victory.jpg) |
 
+| All castles | Putting in order |
+| --- | --- |
+| ![The land map with four castles and three regions still under fog](docs/land.jpg) | ![Four numbers placed in order](docs/order.jpg) |
+
 ## What you can play today
 
-The game runs in landscape. A six-scene story opens it, followed by two castles
-that can be played in any order:
+The first chapter is complete: an opening story, four castles in any order and a
+short ending. The game runs in landscape.
 
-- **Kesir Köprüsü** (Fraction Bridge), maths, unit "Sayılar ve Nicelikler 2"
-- **Oyun Meydanı** (Play Square), Turkish, unit "Oyun Dünyası": idioms, word
-  meanings, spelling and punctuation
+| Castle | Subject | Unit |
+| --- | --- | --- |
+| Kesir Köprüsü (Fraction Bridge) | Maths | Sayılar ve Nicelikler 2 |
+| Sayı Geçidi (Number Pass) | Maths | Sayılar ve Nicelikler 1 |
+| Oyun Meydanı (Play Square) | Turkish | Oyun Dünyası |
+| Duygu Bahçesi (Garden of Feelings) | Turkish | Duygularımı Tanıyorum |
 
 How a battle works:
 
@@ -34,8 +41,21 @@ How a battle works:
 - A missed topic returns three questions later with new numbers.
 - A battle starts in foggy night, gets lighter with every region, and ends in
   daylight.
-- A riddle guards the castle gate. In the maths castle its answer is dialled into
+- Most questions have four choices. Others ask the player to match pieces or put
+  them in order, by dragging or tapping.
+- The questions quietly get a little harder or easier with the last five answers.
+- A riddle guards the castle gate. In the maths castles its answer is dialled into
   a lock.
+
+Between battles:
+
+- The land map shows every castle and the regions that wait for a later chapter.
+- Gold builds a library and barracks in the town. The barracks send archers, who
+  remove a wrong choice, and shield bearers, who add a shield, once per battle
+  each.
+- A missed topic returns the next day and again two days later, in battle or in
+  the library. Two correct answers on different days clear it and give the lost
+  gold back.
 
 Progress is saved after every answer. It stays on the device, holds no personal
 data and is never sent anywhere.
@@ -50,6 +70,10 @@ flutter run
 flutter test
 ```
 
+To try it on an Android phone without installing Flutter, open the latest run
+under **Actions** on GitHub, download `sis-diyari-android` and install the APK
+inside.
+
 ## Code layout
 
 | Folder | Contents |
@@ -58,13 +82,15 @@ flutter test
 | `lib/data` | Saving and loading progress |
 | `lib/content` | Castles and question templates |
 | `lib/audio` | Music and sound effects. Silent in tests |
-| `lib/ui` | Screens. `world.dart` draws light, fog and characters, `conquest_map.dart` the map, `duel_view.dart` the question and charge, `battlefield.dart` the army and fog creatures |
+| `lib/ui` | Screens. `world.dart` draws light, fog and characters, `conquest_map.dart` a castle's map, `land_map_screen.dart` the whole land, `town_screen.dart` the buildings, `duel_view.dart` the question and charge, `arrange_board.dart` matching and ordering, `battlefield.dart` the army and fog creatures |
 | `tool` | Scripts that generate the pictures and sounds |
 
 Questions are templates that produce new numbers every time, not fixed text.
 When you add a template, also add its solution to `solve` in
 `test/questions_test.dart`; the test checks 1000 samples for exactly one correct
-choice. Word questions draw from lists instead, and tests check their choices.
+choice. Word questions draw from lists instead, and tests check their choices. List the
+entries from easy to hard, because their order decides which ones a struggling or
+a confident player sees more often.
 
 **All questions are drafts.** Set `teacherApproved: true` on a template once a
 teacher has approved it.

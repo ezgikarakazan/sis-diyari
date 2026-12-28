@@ -166,6 +166,8 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
+    // Only a shortcut, so screen readers need not hear about it.
+    excludeFromSemantics: true,
     onTap: _skip,
     child: AnimatedBuilder(
       animation: Listenable.merge([_enter, _charge, _shake]),
@@ -383,6 +385,19 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
               ),
             ],
           );
+    if (_question.arranged) {
+      // The board needs the full width, so the hint goes above it.
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_battle.hintVisible) ...[
+            CrowSays('${_question.hint} Bir hakkın daha var!'),
+            const SizedBox(height: 8),
+          ],
+          answers,
+        ],
+      );
+    }
     if (!_battle.hintVisible) return answers;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -404,7 +419,11 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     GameAudio.instance.play(unit == Unit.archer ? Sfx.arrow : Sfx.shield);
   });
 
+  /// Keeps the pieces in place when the layout around the board changes.
+  final _board = GlobalKey();
+
   Widget _arrange() => ArrangeBoard(
+    key: _board,
     question: _question,
     tried: _battle.wrongChoices,
     solved: _correct,

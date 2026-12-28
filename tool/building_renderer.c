@@ -15,7 +15,16 @@ static float gable(V p,V c,float hx,float hz,float h){float y=p.y-c.y,z=fabsf(p.
 static float discX(V p,V c,float r,float t){float R=sqrtf((p.y-c.y)*(p.y-c.y)+(p.x-c.x)*(p.x-c.x));return fmaxf(R-r,fabsf(p.z-c.z)-t);}
 enum{GRASS,STONE,WALL,ROOF,WOOD,DOOR,GLOW,GOLD,PAGE,METAL,TARGET,CLOTH,LEAF,TIMBER};
 static void hit(float d,int m,float*D,int*M){if(d<*D){*D=d;*M=m;}}
-static float map(V p,int T,int*M){float D=1e9;int m=0;
+static float torus(V p,V c,float R,float r){float d=sqrtf((p.x-c.x)*(p.x-c.x)+(p.y-c.y)*(p.y-c.y))-R;return sqrtf(d*d+(p.z-c.z)*(p.z-c.z))-r;}
+static float lantern(V p,int*M){float D=1e9;int m=0;
+ hit(cyl(p,v(0,.02f,0),.56f,.05f)-.03f,GOLD,&D,&m);hit(cyl(p,v(0,.16f,0),.46f,.07f)-.03f,WOOD,&D,&m);
+ hit(cyl(p,v(0,.68f,0),.33f,.42f)-.03f,GLOW,&D,&m);
+ for(int i=0;i<6;i++){float a=i*1.0472f+.3f;hit(cap(p,v(.42f*cosf(a),.22f,.42f*sinf(a)),v(.42f*cosf(a),1.14f,.42f*sinf(a)),.036f),GOLD,&D,&m);}
+ hit(cyl(p,v(0,.68f,0),.44f,.022f)-.012f,GOLD,&D,&m);hit(cyl(p,v(0,1.17f,0),.48f,.05f)-.03f,GOLD,&D,&m);
+ hit(cone(p,v(0,1.22f,0),.56f,.42f)-.02f,WOOD,&D,&m);hit(cyl(p,v(0,1.60f,0),.12f,.07f)-.02f,GOLD,&D,&m);
+ {float yaw=.52f;V q=v(p.x*cosf(yaw)-p.z*sinf(yaw),p.y,p.x*sinf(yaw)+p.z*cosf(yaw));hit(torus(q,v(0,1.86f,0),.19f,.042f),GOLD,&D,&m);}
+ *M=m;return D;}
+static float map(V p,int T,int*M){if(T==2)return lantern(p,M);float D=1e9;int m=0;
  hit(cyl(p,v(0,-.07f,0),1.42f,.06f)-.02f,GRASS,&D,&m);
  if(T==0){ // library
   hit(box(p,v(.18f,.06f,0),v(.92f,.08f,.60f),.02f),STONE,&D,&m);
@@ -53,5 +62,5 @@ void render(int T,int N,float*out){float yaw=.52f,pit=.40f;V F=nrm(v(-sinf(yaw)*
   float sh=1,tt=.03f;for(int k=0;k<40;k++){float d=map(add(p,add(mul(n,.004f),mul(L,tt))),T,&e);sh=fminf(sh,11*d/tt);if(sh<.02f)break;tt+=cl(d,.02f,.14f);if(tt>3)break;}sh=cl(sh,0,1);
   float ao=0,w=1;for(int k=1;k<=5;k++){float hh=.06f*k;ao+=(hh-map(add(p,mul(n,hh)),T,&e))*w;w*=.65f;}ao=cl(1-1.9f*ao,.25f,1);
   V c=col(m,T,p);float df=cl(dot(n,L),0,1),wr=cl(dot(n,L)*.5f+.5f,0,1);float fr=powf(1-cl(-dot(n,F),0,1),3);V lp=T==0?v(-.80f,1.44f,-.05f):v(-.10f,.5f,.9f);V tl=sub(lp,p);float ld=len(tl);float lg=cl(dot(n,mul(tl,1/ld)),0,1)*.10f/(.10f+ld*ld);
-  V r;if(m==GLOW)r=v(1.05f,.86f,.46f);else{r=v(c.x*(1.15f*df*sh+.22f*wr+.34f*ao+lg*1.4f),c.y*(1.05f*df*sh+.22f*wr+.36f*ao+lg*.9f),c.z*(.90f*df*sh+.24f*wr+.42f*ao+lg*.4f));r=mul(r,.45f+.55f*ao);r=add(r,v(.10f*fr*ao,.15f*fr*ao,.17f*fr*ao));}
+  V r;if(m==GLOW&&T==2){float e=(p.y-.60f)/.42f;float k=cl(1.1f-e*e*.9f,0,1)*cl(-dot(n,F),0,1);r=v(1.f,.50f+.46f*k,.10f+.68f*k*k);}else if(m==GLOW)r=v(1.05f,.86f,.46f);else{r=v(c.x*(1.15f*df*sh+.22f*wr+.34f*ao+lg*1.4f),c.y*(1.05f*df*sh+.22f*wr+.36f*ao+lg*.9f),c.z*(.90f*df*sh+.24f*wr+.42f*ao+lg*.4f));r=mul(r,.45f+.55f*ao);r=add(r,v(.10f*fr*ao,.15f*fr*ao,.17f*fr*ao));}
   q[0]=powf(cl(r.x,0,1),.82f);q[1]=powf(cl(r.y,0,1),.82f);q[2]=powf(cl(r.z,0,1),.82f);q[3]=1;}}

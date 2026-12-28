@@ -25,27 +25,33 @@ an item in the same pull request that finishes it.
 - [x] Turkish castle 1: Oyun Meydanı (Oyun Dünyası)
 - [x] Choosing a castle at camp
 
+## Done for the first release
+
+1. [x] A map of its own for every castle, so a second castle feels like a new
+   place
+2. [x] Maths castle 2: natural numbers and operations (Sayılar ve Nicelikler 1)
+3. [x] Turkish castle 2: feelings, cause and effect, main idea (Duygularımı
+   Tanıyorum)
+4. [x] At least 60 different questions per castle, 20 at each difficulty,
+   checked by tests
+5. [x] Two unit abilities, once per battle each: archers remove a wrong choice,
+   shield bearers add a shield
+6. [x] Two buildings bought with gold: the library (missed topics return there
+   for extra gold) and the barracks (opens the unit abilities)
+7. [x] Missed topics return the next day and three days later, and count as
+   learned after correct answers on two different days
+8. [x] New question types: drag to match, put in order
+9. [x] Difficulty that quietly follows the last five answers
+10. [x] Regions as a land map with every castle on it, and a short ending once
+    all four castles are free
+11. [x] App icon, launch screen and accessibility checks. Speed still has to be
+    measured on real phones, see below
+12. [x] A final full playthrough and bug fixes
+
 ## To do
 
-1. [ ] A map of its own for every castle, so a second castle feels like a new
-   place
-2. [ ] Maths castle 2: natural numbers and operations (Sayılar ve Nicelikler 1)
-3. [ ] Turkish castle 2: feelings, cause and effect, main idea (Duygularımı
-   Tanıyorum)
-4. [ ] At least 60 different questions per castle, 20 at each difficulty,
-   checked by tests
-5. [ ] Two unit abilities, once per battle each: archers remove a wrong choice,
-   shield bearers add a shield
-6. [ ] Two buildings bought with gold: the library (missed topics return there
-   for extra gold) and the barracks (opens the unit abilities)
-7. [ ] Missed topics return the next day and three days later, and count as
-   learned after correct answers on two different days
-8. [ ] New question types: drag to match, put in order
-9. [ ] Difficulty that quietly follows the last five answers
-10. [ ] Regions as a land map with every castle on it, and a short ending once
-    all four castles are free
-11. [ ] App icon, launch screen, and an accessibility and performance pass
-12. [ ] A final full playthrough and bug fixes
+Nothing is left that can be built without the answers below. Fix bugs that come
+out of them first.
 
 ## Needs a person
 
@@ -53,4 +59,13 @@ an item in the same pull request that finishes it.
 - [ ] A test on real phones, including an older one
 - [ ] Terms of use for the generated pictures, and the final licence choice
 - [ ] Pictures for the bridge engineer, Kesir Köprüsü and Sözvadi
+- [ ] A name for the store, a signing key and a store account
 - [ ] A trial with 5–10 fifth graders, with their parents' permission
+
+## Ideas for the second chapter
+
+Only after the trial shows what children enjoy.
+
+- Işıkgöl, Kervanyolu and Uzak Liman, already waiting on the land map
+- The Unutturan looks for his own name, as the ending promises
+- Science and social studies castles
