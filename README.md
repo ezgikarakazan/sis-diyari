@@ -40,6 +40,8 @@ How a battle works:
 - A correct answer is a blow against the guardian. The player picks how hard to
   strike: easy takes 2 of its strength, medium 3 and hard 4. A region usually
   takes 5 or 6 questions, and up to about 10.
+- After every correct answer the army runs in and fights the guardian for a few
+  seconds. A tap skips the fight.
 - When the guardian falls, the army charges, the fog creatures dissolve into
   light and the region is free. Nobody dies and soldiers are never lost.
 - The army starts with 10 villagers and grows by 10 with every freed region.

@@ -12,8 +12,8 @@ import 'theme.dart';
 import 'world.dart';
 
 /// The face-off with a region's guardian. The player picks how hard to strike,
-/// answers, and each right answer clears some of the guardian's fog. When none
-/// is left the army charges.
+/// answers, and after each right answer the army fights: it runs in, strikes
+/// and clears some of the guardian's fog. When none is left the army charges.
 ///
 /// At the castle gate, and in practice, there is a single question instead.
 class DuelView extends StatefulWidget {
@@ -59,10 +59,13 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     ),
   );
 
-  /// The commander's leap at the guardian after a right answer.
+  /// The fight after a right answer. [BattlefieldPainter.raidSeconds] turns its
+  /// value into seconds.
   late final _strike = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1300),
+    duration: Duration(
+      milliseconds: (BattlefieldPainter.raidSeconds * 1000).round(),
+    ),
   );
   late final _shake = AnimationController(
     vsync: this,
@@ -79,14 +82,15 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
   late final int _full = widget.battle.guardian;
   late int _left = widget.battle.guardianLeft;
 
-  /// How much the last blow took.
-  int _blow = 0;
+  /// The fog before and after the latest right answer.
+  late int _before = _left;
+  late int _after = _left;
 
   /// The guardian's helpers thin out along with its fog.
-  int get _foggies => _gate
+  int _foggies(int left) => _gate
       ? 26
       : _siege
-      ? 4 + (16 * _left / _full).ceil()
+      ? 4 + (16 * left / _full).ceil()
       : 10;
 
   bool get _picking =>
@@ -136,6 +140,15 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
   ];
   var _cue = 0;
 
+  /// The same for the fight after a right answer.
+  static const _raidCues = [
+    (0.0, Sfx.arrow),
+    (.15, Sfx.charge),
+    (BattlefieldPainter.raidMeet, Sfx.clash),
+    (BattlefieldPainter.raidBlow, Sfx.clash),
+  ];
+  var _raidCue = 0;
+
   @override
   void initState() {
     super.initState();
@@ -144,6 +157,15 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
           _cue < _cues.length &&
           _seconds >= _cues[_cue].$1) {
         GameAudio.instance.play(_cues[_cue++].$2);
+      }
+    });
+    _strike.addListener(() {
+      if (!_strike.isAnimating) return;
+      while (_raidCue < _raidCues.length && _raid >= _raidCues[_raidCue].$1) {
+        GameAudio.instance.play(_raidCues[_raidCue++].$2);
+      }
+      if (_raid >= BattlefieldPainter.raidBlow && _left != _after) {
+        setState(() => _left = _after);
       }
     });
   }
@@ -173,13 +195,17 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
       final left = !_siege || _battle.steps > _region
           ? 0
           : _battle.guardianLeft;
-      _blow = _left - left;
+      _before = _left;
+      _after = left;
+      // The last answer empties the bar at once and leads into the charge.
+      if (_siege && left == 0) setState(() => _left = 0);
       if (!_still) {
-        await Future<void>.delayed(const Duration(milliseconds: 500));
+        await Future<void>.delayed(
+          Duration(milliseconds: _siege && left == 0 ? 900 : 500),
+        );
         if (!mounted) return;
       }
-      if (_siege && !await _hit(left)) return;
-      if (left > 0) return;
+      if (left > 0) return _fight();
       if (!_still) {
         GameAudio.instance.music(null);
         await _charge.forward(from: 0).orCancel.catchError((_) {});
@@ -199,25 +225,18 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     }
   }
 
-  /// Lands the blow. Returns false when the screen is gone.
-  Future<bool> _hit(int left) async {
+  /// The army fights the guardian, then the next blow can be chosen.
+  Future<void> _fight() async {
     if (!_still) {
-      GameAudio.instance.play(Sfx.arrow);
-      Future<void>.delayed(const Duration(milliseconds: 480), () {
-        if (!mounted) return;
-        GameAudio.instance.play(Sfx.clash);
-        setState(() => _left = left);
-      });
+      _raidCue = 0;
       await _strike.forward(from: 0).orCancel.catchError((_) {});
-      if (!mounted) return false;
+      if (!mounted) return;
     }
     setState(() {
-      _left = left;
+      _left = _after;
       _strike.value = 0;
-      // The last blow leads straight into the charge.
-      if (left > 0) _correct = false;
+      _correct = false;
     });
-    return true;
   }
 
   void _pick(Difficulty difficulty) => setState(() {
@@ -244,11 +263,13 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
   double _part(double begin, double end, [Curve curve = Curves.easeOutBack]) =>
       Interval(begin, end, curve: curve).transform(_enter.value);
 
-  /// Players who do not want to watch the charge can tap past it.
+  /// Players who do not want to watch a fight can tap past it.
   void _skip() {
     if (_charge.isAnimating && _charge.value > .12) _charge.value = 1;
+    if (_strike.isAnimating && _strike.value > .12) _strike.value = 1;
   }
 
+  double get _raid => _strike.value * BattlefieldPainter.raidSeconds;
   double get _seconds => _charge.value * BattlefieldPainter.chargeSeconds;
 
   @override
@@ -262,16 +283,33 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         final clash = (_seconds - BattlefieldPainter.clash).abs() < .5
             ? sin(_seconds * 60) * 3
             : 0.0;
+        final hit = _raid > 0
+            ? [BattlefieldPainter.raidMeet, BattlefieldPainter.raidBlow]
+                  .map((at) => _raid - at)
+                  .where((t) => t > 0 && t < .4)
+                  .fold(0.0, (_, t) => sin(t * 60) * 4 * (1 - t / .4))
+            : 0.0;
         return Transform.translate(
           offset: Offset(
-            sin(_shake.value * pi * 7) * 8 * (1 - _shake.value) + clash,
+            sin(_shake.value * pi * 7) * 8 * (1 - _shake.value) + clash + hit,
             clash * .6,
           ),
           child: Stack(
             fit: StackFit.expand,
             children: [
               LayoutBuilder(builder: (_, box) => _field(box.biggest)),
-              if (_strike.value > .36 && _strike.value < .75) _flash(),
+              if (_raid > 0) ...[
+                _flash(
+                  BattlefieldPainter.raidMeet,
+                  90,
+                  const Alignment(.36, .3),
+                ),
+                _flash(
+                  BattlefieldPainter.raidBlow,
+                  240,
+                  const Alignment(.58, .12),
+                ),
+              ],
               _shout(),
               if (_siege && _charge.value == 0) _guardianBar(),
               if (!_charge.isAnimating &&
@@ -293,9 +331,15 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
   Widget _field(Size size) {
     final arrive = _arrived ? 1.0 : _part(0, .7, Curves.easeOutCubic);
     final leap = _leap;
-    final hurt = _strike.value > .36
-        ? sin((_strike.value - .36) / .64 * pi) * .05
-        : 0.0;
+    // Thrown back by the blow; before that it leans into the army.
+    final hurt =
+        sin(((_raid - BattlefieldPainter.raidBlow) / .7).clamp(0.0, 1.0) * pi) *
+            .06 -
+        BattlefieldPainter.shoveAt(_raid) * .07 +
+        (_raid > BattlefieldPainter.raidMeet &&
+                _raid < BattlefieldPainter.raidReturn
+            ? sin(_raid * 22) * .005
+            : 0);
     final run = Curves.easeInOut.transform((_seconds / 2).clamp(0.0, 1.0));
     final camera = .22 + run * .30;
     final view = WorldFrame(size, camera: camera);
@@ -307,6 +351,8 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         ? sin(_seconds * 13).abs() * .035
         : win > 0
         ? sin(_seconds * 8).abs() * .05
+        : _raid > .1 && _raid < BattlefieldPainter.raidMeet
+        ? sin(_raid * 13).abs() * .03
         : 0.0;
     final light = _light + win * .22;
     return World(
@@ -316,7 +362,9 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
       crowd: (seconds) => BattlefieldPainter(
         seconds: seconds,
         army: _army,
-        foggies: _foggies,
+        foggies: _foggies(_correct ? _before : _left),
+        standing: _foggies(_after),
+        raid: _raid,
         light: light,
         charge: _seconds,
         shove: shove,
@@ -349,8 +397,8 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         Placed(
           Actor.commander,
           foot: view.at(
-            .37 - (1 - arrive) * .6 - shove * .03 + run * .14 + leap * .33,
-            .83 + run * .09 - hop - sin(leap * pi) * .10,
+            .37 - (1 - arrive) * .6 - shove * .03 + run * .14 + leap * .31,
+            .83 + run * .09 - hop - _jump * .13,
           ),
           height: .47 * view.scale,
         ),
@@ -358,27 +406,34 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     );
   }
 
-  /// How close the commander is to the guardian, 0–1: there fast, back slowly.
+  /// How close the commander is to the guardian, 0–1. He runs in with the army,
+  /// leaps for the blow and falls back.
   double get _leap {
-    final t = _strike.value;
-    return t < .38
-        ? Curves.easeIn.transform(t / .38)
-        : t < .55
-        ? 1
-        : 1 - Curves.easeInOut.transform((t - .55) / .45);
+    const blow = BattlefieldPainter.raidBlow;
+    double part(double from, double to, Curve curve) =>
+        curve.transform(((_raid - from) / (to - from)).clamp(0.0, 1.0));
+    return (part(.1, BattlefieldPainter.raidMeet, Curves.easeInOut) * .35 +
+            part(blow - .4, blow, Curves.easeIn) * .65) *
+        (1 - part(BattlefieldPainter.raidReturn, 4.2, Curves.easeInOut));
   }
 
-  /// Light bursting where the lantern meets the fog.
-  Widget _flash() {
-    final t = (_strike.value - .36) / .39;
+  /// The arc of the commander's leap, 0–1.
+  double get _jump => sin(
+    ((_raid - BattlefieldPainter.raidBlow + .4) / .6).clamp(0.0, 1.0) * pi,
+  );
+
+  /// Light bursting where the lanterns meet the fog.
+  Widget _flash(double from, double size, Alignment at) {
+    final t = (_raid - from) / .5;
+    if (t <= 0 || t >= 1) return const SizedBox.shrink();
     return IgnorePointer(
       child: Align(
-        alignment: const Alignment(.58, .12),
+        alignment: at,
         child: Opacity(
-          opacity: (1 - t).clamp(0, 1),
+          opacity: 1 - t,
           child: Container(
-            width: 120 + 240 * t,
-            height: 120 + 240 * t,
+            width: size * (.5 + t),
+            height: size * (.5 + t),
             decoration: const BoxDecoration(
               shape: BoxShape.circle,
               gradient: RadialGradient(
@@ -461,8 +516,11 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         ? 'Zafer!'
         : _seconds > 0 && _seconds < 1.5
         ? 'Hücum!'
-        : _strike.value > .36
-        ? '−$_blow sis!'
+        : _raid > BattlefieldPainter.raidBlow &&
+              _raid < BattlefieldPainter.raidReturn + .3
+        ? '−${_before - _after} sis!'
+        : _raid > 0
+        ? (_raid < BattlefieldPainter.raidMeet ? 'Saldır!' : null)
         : _correct && _seconds == 0
         ? 'Doğru!'
         : _shake.isAnimating
@@ -470,7 +528,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         : null;
     return IgnorePointer(
       child: Align(
-        alignment: Alignment(0, _seconds > 0 ? -.55 : -.08),
+        alignment: Alignment(0, _seconds > 0 || _raid > 0 ? -.55 : -.08),
         child: text == null
             ? null
             : TweenAnimationBuilder<double>(
@@ -679,10 +737,10 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     onAnswer: _waiting != null || _correct ? null : _answer,
   );
 
-  /// Words need more room than numbers do.
   /// Too long for half the width that is left beside a hint.
   bool get _long => _question.choices.any((c) => c.length > 12);
 
+  /// Words need more room than numbers do.
   bool get _wordy => _question.choices.any((c) => c.length > 5);
 
   /// Choices sit in one row, or in two rows of two when they are long or the

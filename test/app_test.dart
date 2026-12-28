@@ -216,14 +216,15 @@ void main() {
       await wait(2);
       expect(find.text('Orta'), findsNothing);
       await tester.tap(find.text(battle.question!.answer));
-      await wait(i == 0 ? 5 : 16);
+      await wait(i == 0 ? 8 : 16);
     }
     expect(audio.sounds, [
       Sfx.tap,
-      // The first blow leaves the guardian standing.
-      Sfx.tap, Sfx.select, Sfx.correct, Sfx.arrow, Sfx.clash,
+      // After the first answer the army fights, but the guardian still stands.
+      Sfx.tap, Sfx.select, Sfx.correct,
+      Sfx.arrow, Sfx.charge, Sfx.clash, Sfx.clash,
       // The second one brings the charge.
-      Sfx.tap, Sfx.select, Sfx.correct, Sfx.arrow, Sfx.clash,
+      Sfx.tap, Sfx.select, Sfx.correct,
       Sfx.horn, Sfx.charge, Sfx.clash, Sfx.victory,
       Sfx.coins, Sfx.march, Sfx.region,
     ]);
