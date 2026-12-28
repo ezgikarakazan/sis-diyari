@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/game_audio.dart';
 import '../domain/question.dart';
 import 'theme.dart';
 
@@ -17,6 +18,7 @@ class GameButton extends StatefulWidget {
     this.color = Palette.lamp,
     this.ink = Palette.ink,
     this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    this.sound = Sfx.tap,
     super.key,
   });
 
@@ -25,6 +27,7 @@ class GameButton extends StatefulWidget {
     required this.onTap,
     this.color = Palette.lamp,
     this.ink = Palette.ink,
+    this.sound = Sfx.tap,
     super.key,
   }) : padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
        child = Text(
@@ -39,6 +42,9 @@ class GameButton extends StatefulWidget {
   final Color ink;
   final EdgeInsets padding;
 
+  /// Sound made on tap. Null for buttons that play their own.
+  final Sfx? sound;
+
   @override
   State<GameButton> createState() => _GameButtonState();
 }
@@ -46,6 +52,11 @@ class GameButton extends StatefulWidget {
 class _GameButtonState extends State<GameButton> {
   static const _depth = 6.0;
   var _down = false;
+
+  void _tap() {
+    if (widget.sound case final sound?) GameAudio.instance.play(sound);
+    widget.onTap?.call();
+  }
 
   void _press(bool down) => setState(() => _down = down);
 
@@ -61,12 +72,12 @@ class _GameButtonState extends State<GameButton> {
         mouseCursor: SystemMouseCursors.click,
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) => widget.onTap?.call(),
+            onInvoke: (_) => _tap(),
           ),
         },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
+          onTap: widget.onTap == null ? null : _tap,
           onTapDown: widget.onTap == null ? null : (_) => _press(true),
           onTapUp: widget.onTap == null ? null : (_) => _press(false),
           onTapCancel: widget.onTap == null ? null : () => _press(false),
@@ -116,6 +127,27 @@ class _GameButtonState extends State<GameButton> {
       ),
     );
   }
+}
+
+/// Round button that turns sound on and off.
+class SoundButton extends StatelessWidget {
+  const SoundButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: GameAudio.instance.muted,
+    builder: (_, muted, _) => IconButton(
+      tooltip: muted ? 'Sesi aç' : 'Sesi kapat',
+      onPressed: GameAudio.instance.toggleMute,
+      style: IconButton.styleFrom(
+        backgroundColor: const Color(0xD90D242B),
+        foregroundColor: Palette.paper,
+        side: const BorderSide(color: Color(0x66FFC145), width: 1.5),
+        minimumSize: const Size(46, 46),
+      ),
+      icon: Icon(muted ? Icons.volume_off_rounded : Icons.volume_up_rounded),
+    ),
+  );
 }
 
 /// Shared background of the side panels.

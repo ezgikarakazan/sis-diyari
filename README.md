@@ -49,8 +49,9 @@ flutter test
 | --- | --- |
 | `lib/domain` | Battle rules, independent of the UI. Balance values live in `BattleRules` and `Difficulty` |
 | `lib/content` | Castles and question templates |
+| `lib/audio` | Music and sound effects. Silent in tests |
 | `lib/ui` | Screens. `world.dart` draws light, fog and characters, `conquest_map.dart` the map, `duel_view.dart` the question and charge, `battlefield.dart` the army and fog creatures |
-| `tool` | Scripts that generate the pictures |
+| `tool` | Scripts that generate the pictures and sounds |
 
 Questions are templates that produce new numbers every time, not fixed text.
 When you add a template, also add its solution to `solve` in
@@ -64,7 +65,7 @@ teacher has approved it.
 
 - [x] Opening story, scenes that turn from night to day
 - [x] Step-by-step battle, shields, hints
-- [ ] Music and sound effects
+- [x] Music and sound effects
 - [ ] Saving progress on the device
 - [ ] A landscape of its own for Kesir Köprüsü (the camp stands in for now)
 - [ ] A second maths castle

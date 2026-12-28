@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sis_diyari/audio/game_audio.dart';
 import 'package:sis_diyari/content/fraction_castle.dart';
 import 'package:sis_diyari/domain/battle.dart';
 import 'package:sis_diyari/main.dart';
@@ -15,7 +16,21 @@ void stopMotion(WidgetTester tester) {
   addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
 }
 
+/// Records what was played.
+class RecordedAudio extends GameAudio {
+  final sounds = <Sfx>[];
+  final tracks = <Music?>[];
+
+  @override
+  void play(Sfx sound) => sounds.add(sound);
+
+  @override
+  void music(Music? track) => tracks.add(track);
+}
+
 void main() {
+  setUp(() => GameAudio.instance = GameAudio());
+
   testWidgets('story ends, battle starts from camp and a question opens', (
     tester,
   ) async {
@@ -106,5 +121,56 @@ void main() {
     await tapText('Kilidi dene');
     expect(find.text('Kesir Köprüsü kurtuldu!'), findsOneWidget);
     expect(battle.stars, 2);
+  });
+
+  testWidgets('charge sounds play in order, once each', (tester) async {
+    tester.view
+      ..physicalSize = const Size(844, 390)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final audio = RecordedAudio();
+    GameAudio.instance = audio;
+    final battle = Battle(castle: fractionCastle, gold: 0, random: Random(3));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(),
+        home: BattleScreen(battle: battle),
+      ),
+    );
+    await tester.tap(find.text('Orta'));
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text(battle.question!.answer));
+    for (var i = 0; i < 130; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(audio.sounds, [
+      Sfx.tap,
+      Sfx.select,
+      Sfx.correct,
+      Sfx.horn,
+      Sfx.charge,
+      Sfx.clash,
+      Sfx.victory,
+      Sfx.coins,
+      Sfx.march,
+      Sfx.region,
+      Sfx.march,
+      Sfx.region,
+    ]);
+    expect(audio.tracks, [Music.map, Music.question, null, Music.map]);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the sound button mutes and unmutes', (tester) async {
+    stopMotion(tester);
+    await tester.pumpWidget(const SisDiyariApp());
+    await tester.tap(find.byTooltip('Sesi kapat'));
+    await tester.pumpAndSettle();
+    expect(GameAudio.instance.muted.value, isTrue);
+    await tester.tap(find.byTooltip('Sesi aç'));
+    await tester.pumpAndSettle();
+    expect(GameAudio.instance.muted.value, isFalse);
   });
 }

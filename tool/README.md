@@ -18,3 +18,10 @@ afterwards.
 
 `night_and_dawn.py` turns the daytime camp picture into night and dawn. The raw
 pictures it reads are not in the repository.
+
+`render_audio.py` synthesizes all music and effects and needs `ffmpeg`. It uses
+no recordings and no existing melodies.
+
+```
+python3 tool/render_audio.py
+```

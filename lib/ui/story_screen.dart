@@ -2,6 +2,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../audio/game_audio.dart';
 import 'battlefield.dart';
 import 'game_widgets.dart';
 import 'theme.dart';
@@ -21,11 +22,15 @@ class _Beat {
     this.crow = 0,
     this.commander = 0,
     this.army = 0,
+    this.sound,
   });
 
   final String text;
   final String? speaker;
   final double light, fog, camera, lantern;
+
+  /// Played when the scene opens.
+  final Sfx? sound;
 
   /// How present each character is in the scene, 0–1.
   final double keeper, foggies, crow, commander, army;
@@ -62,6 +67,7 @@ const _beats = [
     fog: 1,
     camera: .2,
     keeper: 1,
+    sound: Sfx.darkness,
   ),
   _Beat(
     'Sise kapılan herkes en iyi bildiği şeyi unuttu. Köprü ustası ölçmeyi, '
@@ -100,6 +106,7 @@ const _beats = [
     crow: 1,
     commander: 1,
     army: 1,
+    sound: Sfx.march,
   ),
 ];
 
@@ -137,11 +144,18 @@ class _StoryScreenState extends State<StoryScreen>
       _from = _now;
       _index++;
     });
+    if (_beats[_index].sound case final sound?) GameAudio.instance.play(sound);
     if (MediaQuery.disableAnimationsOf(context)) {
       _move.value = 1;
     } else {
       _move.forward(from: 0);
     }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    GameAudio.instance.music(Music.camp);
   }
 
   @override
@@ -190,14 +204,21 @@ class _StoryScreenState extends State<StoryScreen>
         SafeArea(
           child: Align(
             alignment: Alignment.topRight,
-            child: TextButton(
-              onPressed: widget.onDone,
-              style: TextButton.styleFrom(
-                foregroundColor: Palette.paper,
-                backgroundColor: Palette.deep.withValues(alpha: .55),
-                minimumSize: const Size(72, 48),
-              ),
-              child: const Text('Atla', style: TextStyle(fontSize: 17)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SoundButton(),
+                const SizedBox(width: 4),
+                TextButton(
+                  onPressed: widget.onDone,
+                  style: TextButton.styleFrom(
+                    foregroundColor: Palette.paper,
+                    backgroundColor: Palette.deep.withValues(alpha: .55),
+                    minimumSize: const Size(72, 48),
+                  ),
+                  child: const Text('Atla', style: TextStyle(fontSize: 17)),
+                ),
+              ],
             ),
           ),
         ),
