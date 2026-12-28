@@ -38,7 +38,9 @@ class Question {
     required this.solution,
     this.hintBar,
     this.lock = false,
-  }) : choices = List.unmodifiable(choices) {
+    this.effort = 0,
+  }) : choices = List.unmodifiable(choices),
+       slots = const [] {
     if (choices.toSet().length != choices.length) {
       throw ArgumentError('Choices must all differ: $choices');
     }
@@ -47,11 +49,37 @@ class Question {
     }
   }
 
+  /// Pieces are placed into slots. [pairs] maps every slot, in order, to the
+  /// piece that belongs there; [shuffled] is how the pieces are laid out.
+  Question.arrange({
+    required this.scene,
+    required this.prompt,
+    required Map<String, String> pairs,
+    required List<String> shuffled,
+    required this.hint,
+    required this.solution,
+    this.effort = 0,
+  }) : slots = List.unmodifiable(pairs.keys),
+       choices = List.unmodifiable(shuffled),
+       answer = pairs.values.join(separator),
+       hintBar = null,
+       lock = false {
+    if (shuffled.toSet().length != pairs.length ||
+        !shuffled.toSet().containsAll(pairs.values)) {
+      throw ArgumentError('Pieces and slots do not match: $pairs $shuffled');
+    }
+  }
+
+  static const separator = '|';
+
   /// The story sentence. A question should be part of the scene.
   final String scene;
   final String prompt;
   final String answer;
   final List<String> choices;
+
+  /// Labels of the slots when pieces are arranged, otherwise empty.
+  final List<String> slots;
 
   /// The hint Mürekkep gives after the first mistake.
   final String hint;
@@ -64,6 +92,25 @@ class Question {
 
   /// When true, a two-digit lock is turned instead of picking a choice.
   final bool lock;
+
+  /// How demanding this question is among those from the same template. Only
+  /// the order matters, not the size.
+  final int effort;
+
+  bool get arranged => slots.isNotEmpty;
+
+  /// Whether one of the choices is simply tapped.
+  bool get chosen => !lock && !arranged;
+
+  /// The answer as it is read out to the player.
+  String get answerText {
+    if (!arranged) return answer;
+    final pieces = answer.split(separator);
+    return [
+      for (final (i, piece) in pieces.indexed)
+        if (int.tryParse(slots[i]) == null) '${slots[i]} – $piece' else piece,
+    ].join(', ');
+  }
 }
 
 /// A question pattern whose numbers change on every call. Questions are not
@@ -91,6 +138,7 @@ class QuestionTemplate {
 class Castle {
   const Castle({
     required this.id,
+    required this.map,
     required this.name,
     required this.region,
     required this.unit,
@@ -102,6 +150,9 @@ class Castle {
   });
 
   final String id;
+
+  /// Name of the map this castle stands on.
+  final String map;
   final String name;
   final String region;
 

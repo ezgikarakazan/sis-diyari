@@ -2,19 +2,30 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sis_diyari/content/fraction_castle.dart';
+import 'package:sis_diyari/content/number_castle.dart';
 import 'package:sis_diyari/domain/battle.dart';
 import 'package:sis_diyari/domain/question.dart';
 
 Battle newBattle({int gold = 0, int seed = 1}) =>
     Battle(castle: fractionCastle, gold: gold, random: Random(seed));
 
+/// A wrong answer, whatever the question looks like.
+String wrongAnswer(Battle b) {
+  final q = b.question!;
+  final options = q.arranged
+      ? [
+          for (final a in q.choices)
+            [a, ...q.choices.where((c) => c != a)].join(Question.separator),
+        ]
+      : q.choices;
+  return options.firstWhere(
+    (c) => c != q.answer && !b.wrongChoices.contains(c),
+  );
+}
+
 void right(Battle b) => b.answer(b.question!.answer);
 
-void wrong(Battle b) => b.answer(
-  b.question!.choices.firstWhere(
-    (c) => c != b.question!.answer && !b.wrongChoices.contains(c),
-  ),
-);
+void wrong(Battle b) => b.answer(wrongAnswer(b));
 
 void fail(Battle b) {
   wrong(b);
@@ -148,5 +159,104 @@ void main() {
     expect(b.openGate, throwsStateError);
     b.choose(Difficulty.easy);
     expect(() => b.choose(Difficulty.easy), throwsStateError);
+  });
+
+  Battle withUnits({int seed = 1}) => Battle(
+    castle: fractionCastle,
+    gold: 0,
+    units: Unit.values.toSet(),
+    random: Random(seed),
+  );
+
+  test('archers remove one wrong choice, once per battle', () {
+    var used = 0;
+    for (var seed = 0; seed < 40; seed++) {
+      final b = withUnits(seed: seed)..choose(Difficulty.easy);
+      if (!b.question!.chosen) {
+        expect(b.canUse(Unit.archer), isFalse);
+        continue;
+      }
+      b.use(Unit.archer);
+      used++;
+      expect(b.wrongChoices, hasLength(1));
+      expect(b.wrongChoices, isNot(contains(b.question!.answer)));
+      expect(b.hintVisible, isFalse);
+      expect(() => b.use(Unit.archer), throwsStateError);
+      // It does not count as a mistake.
+      right(b);
+      expect((b.steps, b.gold), (1, 10));
+      b.choose(Difficulty.easy);
+      expect(b.canUse(Unit.archer), isFalse);
+      expect(b.wrongChoices, isEmpty);
+    }
+    expect(used, greaterThan(20));
+  });
+
+  test('archers always leave at least two choices', () {
+    for (var seed = 0; seed < 40; seed++) {
+      final b = withUnits(seed: seed)..choose(Difficulty.medium);
+      if (!b.question!.chosen) continue;
+      wrong(b);
+      b.use(Unit.archer);
+      expect(b.question!.choices.length - b.wrongChoices.length, 2);
+    }
+  });
+
+  test('the shield bearer adds one shield', () {
+    final b = withUnits()..choose(Difficulty.easy);
+    b.use(Unit.shieldBearer);
+    expect(b.shields, 4);
+    fail(b);
+    expect((b.shields, b.phase), (3, BattlePhase.choosing));
+  });
+
+  test('without barracks no unit can be called', () {
+    final b = newBattle()..choose(Difficulty.easy);
+    expect(Unit.values.any(b.canUse), isFalse);
+  });
+
+  test('topics from earlier days come first', () {
+    for (final topic in {for (final t in fractionCastle.templates) t.topic}) {
+      for (final difficulty in Difficulty.values) {
+        final b = Battle(
+          castle: fractionCastle,
+          gold: 0,
+          dueTopics: [topic],
+          random: Random(1),
+        )..choose(difficulty);
+        expect(b.topic, topic);
+      }
+    }
+  });
+
+  test('good form quietly leads to harder questions', () {
+    double average(List<bool> recent) {
+      var total = 0;
+      for (var seed = 0; seed < 400; seed++) {
+        final b = Battle(
+          castle: numberCastle,
+          gold: 0,
+          recent: recent,
+          random: Random(seed),
+        )..choose(Difficulty.medium);
+        total += b.question!.effort;
+      }
+      return total / 400;
+    }
+
+    final struggling = average([false, false, true, false, true]);
+    final steady = average([true, false, true, false, true]);
+    final strong = average([true, true, true, false, true]);
+    expect(steady, greaterThan(struggling));
+    expect(strong, greaterThan(steady));
+  });
+
+  test('only first tries count towards form', () {
+    final b = newBattle()..choose(Difficulty.easy);
+    wrong(b);
+    right(b);
+    b.choose(Difficulty.easy);
+    right(b);
+    expect(b.recent, [false, true]);
   });
 }

@@ -1,11 +1,13 @@
 import 'dart:math';
 
 import '../domain/question.dart';
+import 'pickers.dart';
 
 /// The first castle of Sözvadi. Every question is a draft waiting for teacher
 /// approval.
 final wordCastle = Castle(
   id: 'turkish5-play-square',
+  map: 'words',
   name: 'Oyun Meydanı',
   region: 'Sözvadi',
   unit: 'Oyun Dünyası',
@@ -15,60 +17,78 @@ final wordCastle = Castle(
   after:
       'Meydan yine cıvıl cıvıl Komutanım! Haberci bütün kelimelerini geri '
       'aldı.',
-  templates: [
+  templates: const [
     QuestionTemplate(
       id: 'idiom-easy',
       topic: 'Deyimler',
       difficulty: Difficulty.easy,
-      build: (r) => _idiomMeaning(r),
+      build: _idiomMeaning,
     ),
     QuestionTemplate(
       id: 'idiom-medium',
       topic: 'Deyimler',
       difficulty: Difficulty.medium,
-      build: (r) => _idiomForSituation(r),
+      build: _idiomForSituation,
     ),
     QuestionTemplate(
       id: 'idiom-hard',
       topic: 'Deyimler',
       difficulty: Difficulty.hard,
-      build: (r) => _similarIdioms(r),
+      build: _similarIdioms,
     ),
     QuestionTemplate(
       id: 'word-easy',
       topic: 'Eş, zıt ve eş sesli sözcükler',
       difficulty: Difficulty.easy,
-      build: (r) => _synonym(r),
+      build: _synonym,
     ),
     QuestionTemplate(
       id: 'word-medium',
       topic: 'Eş, zıt ve eş sesli sözcükler',
       difficulty: Difficulty.medium,
-      build: (r) => _antonym(r),
+      build: _antonym,
     ),
     QuestionTemplate(
       id: 'word-hard',
       topic: 'Eş, zıt ve eş sesli sözcükler',
       difficulty: Difficulty.hard,
-      build: (r) => _homonym(r),
+      build: _homonym,
+    ),
+    QuestionTemplate(
+      id: 'word-match',
+      topic: 'Eş, zıt ve eş sesli sözcükler',
+      difficulty: Difficulty.easy,
+      build: _matchSynonyms,
+    ),
+    QuestionTemplate(
+      id: 'word-match-opposite',
+      topic: 'Eş, zıt ve eş sesli sözcükler',
+      difficulty: Difficulty.medium,
+      build: _matchAntonyms,
     ),
     QuestionTemplate(
       id: 'spelling-easy',
       topic: 'Yazım ve noktalama',
       difficulty: Difficulty.easy,
-      build: (r) => _punctuation(r),
+      build: _punctuation,
     ),
     QuestionTemplate(
       id: 'spelling-medium',
       topic: 'Yazım ve noktalama',
       difficulty: Difficulty.medium,
-      build: (r) => _spelling(r),
+      build: _spelling,
     ),
     QuestionTemplate(
       id: 'spelling-hard',
       topic: 'Yazım ve noktalama',
       difficulty: Difficulty.hard,
-      build: (r) => _suffixes(r),
+      build: _suffixes,
+    ),
+    QuestionTemplate(
+      id: 'spelling-order',
+      topic: 'Yazım ve noktalama',
+      difficulty: Difficulty.hard,
+      build: _dictionaryOrder,
     ),
   ],
   riddle: _riddle,
@@ -141,28 +161,30 @@ const _idioms = [
 ];
 
 Question _idiomMeaning(Random r) {
-  final entry = _pick(r, _idioms);
-  return _words(
+  final entry = pick(r, _idioms);
+  return wordQuestion(
     r,
     scene: entry.scene,
-    prompt: '“${_capital(entry.idiom)}” ne demektir?',
+    prompt: '“${capital(entry.idiom)}” ne demektir?',
     answer: entry.meaning,
-    traps: _others(r, _idioms, entry, (e) => e.meaning),
+    traps: others(r, _idioms, entry, (e) => e.meaning),
     hint: 'Sözcüklere tek tek bakma. Bu cümlede ne olmuş, onu düşün.',
-    solution: '“${_capital(entry.idiom)}” deyiminin anlamı budur.',
+    solution: '“${capital(entry.idiom)}” deyiminin anlamı budur.',
+    effort: _idioms.indexOf(entry),
   );
 }
 
 Question _idiomForSituation(Random r) {
-  final entry = _pick(r, _idioms);
-  return _words(
+  final entry = pick(r, _idioms);
+  return wordQuestion(
     r,
     scene: entry.situation,
     prompt: 'Bunu hangi deyim anlatır?',
-    answer: _capital(entry.idiom),
-    traps: _others(r, _idioms, entry, (e) => _capital(e.idiom)),
+    answer: capital(entry.idiom),
+    traps: others(r, _idioms, entry, (e) => capital(e.idiom)),
     hint: 'Cümledeki duyguyu ya da davranışı bul, sonra deyimleri dene.',
-    solution: 'Anlamı: ${_small(entry.meaning)}.',
+    solution: 'Anlamı: ${small(entry.meaning)}.',
+    effort: _idioms.indexOf(entry),
   );
 }
 
@@ -221,8 +243,8 @@ const _similar = [
 ];
 
 Question _similarIdioms(Random r) {
-  final entry = _pick(r, _similar);
-  return _words(
+  final entry = pick(r, _similar);
+  return wordQuestion(
     r,
     scene: entry.scene,
     prompt: 'Hangi deyim bu durumu anlatır?',
@@ -230,6 +252,7 @@ Question _similarIdioms(Random r) {
     traps: entry.traps,
     hint: 'Her deyimi cümlenin yerine koy. Hangisi olanı tam anlatıyor?',
     solution: entry.why,
+    effort: _similar.indexOf(entry),
   );
 }
 
@@ -251,17 +274,18 @@ const _synonyms = [
 ];
 
 Question _synonym(Random r) {
-  final entry = _pick(r, _synonyms);
-  return _words(
+  final entry = pick(r, _synonyms);
+  return wordQuestion(
     r,
     scene:
         'Meydandaki tabelada “${entry.$1}” yazıyor. Haberci aynı anlama gelen '
         'öteki sözcüğü unutmuş.',
-    prompt: '“${_capital(entry.$1)}” ile eş anlamlı olan hangisi?',
+    prompt: '“${capital(entry.$1)}” ile eş anlamlı olan hangisi?',
     answer: entry.$2,
-    traps: _others(r, _synonyms, entry, (e) => e.$2),
+    traps: others(r, _synonyms, entry, (e) => e.$2),
     hint: 'Eş anlamlı sözcükler birbirinin yerine kullanılabilir.',
-    solution: '“${_capital(entry.$1)}” ve “${entry.$2}” aynı anlama gelir.',
+    solution: '“${capital(entry.$1)}” ve “${entry.$2}” aynı anlama gelir.',
+    effort: _synonyms.indexOf(entry),
   );
 }
 
@@ -317,15 +341,16 @@ const _antonyms = [
 ];
 
 Question _antonym(Random r) {
-  final entry = _pick(r, _antonyms);
-  return _words(
+  final entry = pick(r, _antonyms);
+  return wordQuestion(
     r,
     scene: entry.scene,
-    prompt: '“${_capital(entry.word)}” sözcüğünün zıt anlamlısı hangisi?',
+    prompt: '“${capital(entry.word)}” sözcüğünün zıt anlamlısı hangisi?',
     answer: entry.answer,
     traps: entry.traps,
     hint: 'Zıt anlam, tam tersi demektir. Benzer anlamlılara aldanma.',
-    solution: '“${_capital(entry.word)}” ile “${entry.answer}” zıt anlamlıdır.',
+    solution: '“${capital(entry.word)}” ile “${entry.answer}” zıt anlamlıdır.',
+    effort: _antonyms.indexOf(entry),
   );
 }
 
@@ -373,8 +398,8 @@ const _homonyms = [
 ];
 
 Question _homonym(Random r) {
-  final entry = _pick(r, _homonyms);
-  return _words(
+  final entry = pick(r, _homonyms);
+  return wordQuestion(
     r,
     scene: 'Oyun tahtasında bir ipucu var: “${entry.clue}”',
     prompt: 'İki anlama da uyan sözcük hangisi?',
@@ -383,6 +408,7 @@ Question _homonym(Random r) {
     hint: 'İki yarıya da uymalı. Yalnızca birine uyan sözcük tuzaktır.',
     solution:
         'Yazılışı aynı, anlamı farklı olan böyle sözcüklere eş sesli denir.',
+    effort: _homonyms.indexOf(entry),
   );
 }
 
@@ -403,8 +429,8 @@ const _sentences = [
 const _marks = ['Nokta', 'Soru işareti', 'Ünlem işareti', 'Virgül'];
 
 Question _punctuation(Random r) {
-  final entry = _pick(r, _sentences);
-  return _words(
+  final entry = pick(r, _sentences);
+  return wordQuestion(
     r,
     scene: 'Sis, tabelanın sonundaki işareti silmiş: “${entry.$1} ( )”',
     prompt: 'Sona hangi işaret gelmeli?',
@@ -421,6 +447,7 @@ Question _punctuation(Random r) {
       'Nokta' => 'Bilgi veren, tamamlanmış cümlenin sonuna nokta gelir.',
       _ => 'Sevinç, korku, seslenme anlatan cümlenin sonuna ünlem gelir.',
     },
+    effort: _sentences.indexOf(entry),
   );
 }
 
@@ -438,8 +465,8 @@ const _spellings = [
 ];
 
 Question _spelling(Random r) {
-  final entry = _pick(r, _spellings);
-  return _words(
+  final entry = pick(r, _spellings);
+  return wordQuestion(
     r,
     scene:
         'Haberci aynı sözcüğü dört ayrı levhaya yazmış. Yalnızca biri '
@@ -451,6 +478,7 @@ Question _spelling(Random r) {
         'Sözcüğü yavaşça, hece hece söyle. Bitişik mi, ayrı mı, onu da '
         'düşün.',
     solution: 'Doğru yazılışı “${entry.$1}”.',
+    effort: _spellings.indexOf(entry),
   );
 }
 
@@ -506,8 +534,8 @@ const _blanks = [
 ];
 
 Question _suffixes(Random r) {
-  final entry = _pick(r, _blanks);
-  return _words(
+  final entry = pick(r, _blanks);
+  return wordQuestion(
     r,
     scene: 'Mektubun bir yeri sislenmiş: “${entry.sentence}”',
     prompt: 'Boşluğa hangisi gelmeli?',
@@ -517,6 +545,76 @@ Question _suffixes(Random r) {
         'Eki cümleden çıkar. Cümle bozulmuyorsa ayrı yazılır. Soru eki her '
         'zaman ayrıdır.',
     solution: entry.why,
+    effort: _blanks.indexOf(entry),
+  );
+}
+
+// ---- Arranging words ----
+
+Question _matchSynonyms(Random r) {
+  final picked = ([..._synonyms]..shuffle(r)).take(3);
+  return _matchWords(
+    r,
+    {for (final (word, same) in picked) word: same},
+    scene: 'Haberci üç mektubu yanlış zarflara koymuş.',
+    prompt: 'Eş anlamlı sözcükleri eşleştir.',
+    hint: 'Sözcüğü bir cümlede kullan, sonra yerine ötekini koy.',
+    solution: 'Eş anlamlı sözcükler birbirinin yerine geçebilir.',
+  );
+}
+
+Question _matchAntonyms(Random r) {
+  final picked = ([..._antonyms]..shuffle(r)).take(3);
+  return _matchWords(
+    r,
+    {for (final entry in picked) entry.word: entry.answer},
+    scene: 'Terazinin bir yanına zıt anlamlı sözcükler konacak.',
+    prompt: 'Zıt anlamlı sözcükleri eşleştir.',
+    hint: 'Tam tersi olanı ara.',
+    solution: 'Zıt anlamlı sözcükler birbirinin tersini anlatır.',
+  );
+}
+
+Question _matchWords(
+  Random r,
+  Map<String, String> pairs, {
+  required String scene,
+  required String prompt,
+  required String hint,
+  required String solution,
+}) => Question.arrange(
+  scene: scene,
+  prompt: prompt,
+  pairs: pairs,
+  shuffled: pairs.values.toList()..shuffle(r),
+  hint: hint,
+  solution: solution,
+);
+
+/// Already in dictionary order, with letters that only Turkish has.
+const _shelves = [
+  ['cam', 'çam', 'çanta', 'dam'],
+  ['kale', 'kalem', 'kandil', 'karga'],
+  ['kır', 'kırk', 'kir', 'kiraz'],
+  ['oba', 'ordu', 'öğle', 'ördek'],
+  ['sancak', 'sap', 'şapka', 'şehir'],
+  ['uçak', 'uyku', 'üçgen', 'üzüm'],
+  ['bağ', 'bahçe', 'bal', 'baş'],
+  ['masal', 'mavi', 'mektup', 'meydan'],
+];
+
+Question _dictionaryOrder(Random r) {
+  final words = pick(r, _shelves);
+  return Question.arrange(
+    scene: 'Sözlüğün sayfaları dağılmış. Sözcükler yerine konacak.',
+    prompt: 'Sözlük sırasına diz.',
+    pairs: {for (final (i, word) in words.indexed) '${i + 1}': word},
+    shuffled: [...words]..shuffle(r),
+    hint:
+        'Harfleri soldan sağa karşılaştır. Ç, c’den; ı, i’den önce mi sonra '
+        'mı gelir?',
+    solution: 'Alfabede c ç, ı i, o ö, s ş, u ü sırası vardır.',
+    effort: _shelves.indexOf(words),
   );
 }
 
@@ -563,8 +661,8 @@ const _riddles = [
 ];
 
 Question _riddle(Random r) {
-  final entry = _pick(r, _riddles);
-  return _words(
+  final entry = pick(r, _riddles);
+  return wordQuestion(
     r,
     scene: 'Unutturan fısıldıyor: “${entry.clue}”',
     prompt: 'Ben kimim?',
@@ -573,54 +671,4 @@ Question _riddle(Random r) {
     hint: 'Her şıkkı bilmecenin bütün cümlelerinde dene.',
     solution: 'Bilmecenin her cümlesi buna uyuyor.',
   );
-}
-
-// ---- Helpers ----
-
-T _pick<T>(Random r, List<T> items) => items[r.nextInt(items.length)];
-
-/// Three answers taken from the other entries.
-List<String> _others<T>(
-  Random r,
-  List<T> all,
-  T entry,
-  String Function(T) read,
-) =>
-    ([...all]
-          ..remove(entry)
-          ..shuffle(r))
-        .take(3)
-        .map(read)
-        .toList();
-
-Question _words(
-  Random r, {
-  required String scene,
-  required String prompt,
-  required String answer,
-  required List<String> traps,
-  required String hint,
-  required String solution,
-}) => Question(
-  scene: scene,
-  prompt: prompt,
-  answer: answer,
-  choices: [answer, ...traps]..shuffle(r),
-  hint: hint,
-  solution: solution,
-);
-
-/// Turkish casing: i becomes İ, and İ becomes i.
-String _capital(String text) {
-  final first = text[0] == 'i' ? 'İ' : text[0].toUpperCase();
-  return first + text.substring(1);
-}
-
-String _small(String text) {
-  final first = switch (text[0]) {
-    'İ' => 'i',
-    'I' => 'ı',
-    final other => other.toLowerCase(),
-  };
-  return first + text.substring(1);
 }

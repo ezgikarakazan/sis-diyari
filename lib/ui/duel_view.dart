@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../audio/game_audio.dart';
 import '../domain/battle.dart';
 import '../domain/question.dart';
+import 'arrange_board.dart';
 import 'battlefield.dart';
 import 'game_widgets.dart';
 import 'theme.dart';
@@ -29,7 +30,7 @@ class DuelView extends StatefulWidget {
   final VoidCallback onContinue;
 
   /// Called right after every answer.
-  final VoidCallback? onAnswered;
+  final ValueChanged<AnswerResult>? onAnswered;
 
   @override
   State<DuelView> createState() => _DuelViewState();
@@ -119,7 +120,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
       if (!mounted) return;
     }
     final result = _battle.answer(choice);
-    widget.onAnswered?.call();
+    widget.onAnswered?.call(result);
     setState(() {
       _waiting = null;
       _correct = result == AnswerResult.correct;
@@ -345,7 +346,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         children: [
           Expanded(
             child: CrowSays(
-              'Doğru cevap ${_question.answer}. ${_question.solution}',
+              'Doğru cevap ${_question.answerText}. ${_question.solution}',
               bar: _question.hintBar,
             ),
           ),
@@ -357,7 +358,31 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         ],
       );
     }
-    final answers = _question.lock ? _lock() : _choices(_battle.hintVisible);
+    final board = _question.lock
+        ? _lock()
+        : _question.arranged
+        ? _arrange()
+        : _choices(_battle.hintVisible);
+    final helpers = _battle.units.where(_battle.canUse).toList();
+    final idle = _waiting == null && !_correct;
+    final answers = helpers.isEmpty || !idle
+        ? board
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(child: board),
+              const SizedBox(width: 10),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (i, unit) in helpers.indexed) ...[
+                    if (i > 0) const SizedBox(height: 6),
+                    _UnitButton(unit: unit, onTap: () => _call(unit)),
+                  ],
+                ],
+              ),
+            ],
+          );
     if (!_battle.hintVisible) return answers;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
@@ -373,6 +398,18 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
       ],
     );
   }
+
+  void _call(Unit unit) => setState(() {
+    _battle.use(unit);
+    GameAudio.instance.play(unit == Unit.archer ? Sfx.arrow : Sfx.shield);
+  });
+
+  Widget _arrange() => ArrangeBoard(
+    question: _question,
+    tried: _battle.wrongChoices,
+    solved: _correct,
+    onAnswer: _waiting != null || _correct ? null : _answer,
+  );
 
   /// Words need more room than numbers do.
   late final bool _wordy = _question.choices.any((c) => c.length > 5);
@@ -587,6 +624,50 @@ class _Wheel extends StatelessWidget {
                 onChanged!((digit + change) % 10);
               },
         icon: Icon(icon),
+      ),
+    ),
+  );
+}
+
+/// Calls a unit to help. It disappears once used.
+class _UnitButton extends StatelessWidget {
+  const _UnitButton({required this.unit, required this.onTap});
+
+  final Unit unit;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: unit.power,
+    child: SizedBox(
+      width: 122,
+      child: GameButton(
+        onTap: onTap,
+        color: const Color(0xFFE9D8AE),
+        sound: null,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            children: [
+              Icon(
+                unit == Unit.archer
+                    ? Icons.near_me_rounded
+                    : Icons.add_moderator_rounded,
+                size: 24,
+                color: const Color(0xFF9A4B12),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                unit.label,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     ),
   );

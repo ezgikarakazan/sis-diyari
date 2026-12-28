@@ -1,0 +1,325 @@
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../audio/game_audio.dart';
+import '../content/castles.dart';
+import '../domain/progress.dart';
+import 'game_widgets.dart';
+import 'map_data.dart';
+import 'maps/land_map.dart';
+import 'theme.dart';
+
+/// The whole land with every castle. Pops with the index of the castle to
+/// march to, or null.
+class LandMapScreen extends StatefulWidget {
+  const LandMapScreen({
+    required this.progress,
+    required this.selected,
+    super.key,
+  });
+
+  final Progress progress;
+  final int selected;
+
+  @override
+  State<LandMapScreen> createState() => _LandMapScreenState();
+}
+
+/// Region on the land map by the name in `Castle.map`.
+const _castleRegions = {'fraction': 1, 'numbers': 2, 'words': 3, 'feelings': 4};
+
+/// Regions that wait for a later chapter.
+const _lockedRegions = {5: 'Işıkgöl', 6: 'Kervanyolu', 7: 'Uzak Liman'};
+
+class _LandMapScreenState extends State<LandMapScreen>
+    with SingleTickerProviderStateMixin {
+  late final _clock = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 2),
+  );
+  late int _index = widget.selected;
+  String? _locked;
+
+  static const MapData _data = landMap;
+
+  bool _freed(int index) => widget.progress.castle(castles[index].id).freed;
+  int _region(int index) => _castleRegions[castles[index].map]!;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _data.precache(context);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _clock.stop();
+    } else if (!_clock.isAnimating) {
+      _clock.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
+
+  void _select(int index) => setState(() {
+    GameAudio.instance.play(Sfx.tap);
+    _index = index;
+    _locked = null;
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final free = [
+      for (var i = 0; i < castles.length; i++)
+        if (_freed(i)) i,
+    ].length;
+    final day = free / castles.length;
+    return Scaffold(
+      backgroundColor: Color.lerp(
+        const Color(0xFF0B2A3C),
+        const Color(0xFF26698A),
+        day,
+      ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          LayoutBuilder(builder: (_, box) => _land(box.biggest, day)),
+          SafeArea(
+            minimum: const EdgeInsets.all(10),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: IconButton(
+                tooltip: 'Kampa dön',
+                onPressed: () => Navigator.of(context).pop(),
+                style: IconButton.styleFrom(
+                  backgroundColor: const Color(0xD90D242B),
+                  foregroundColor: Palette.paper,
+                  minimumSize: const Size(48, 48),
+                ),
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
+            ),
+          ),
+          SafeArea(
+            minimum: const EdgeInsets.all(10),
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: SizedBox(width: 640, child: _panel(free)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _land(Size view, double day) {
+    // Leave the bottom to the panel, and never crop the land.
+    final room = Size(view.width, view.height - 62);
+    final w = min(room.width * 1.04, room.height * 1.1 * _data.aspect);
+    final h = w / _data.aspect;
+    Widget layer(String name, double opacity) => Image.asset(
+      'assets/images/${_data.picture(name)}.webp',
+      fit: BoxFit.fill,
+      opacity: AlwaysStoppedAnimation(opacity),
+      gaplessPlayback: true,
+      excludeFromSemantics: true,
+    );
+    final open = {
+      for (var i = 0; i < castles.length; i++)
+        if (_freed(i)) _region(i),
+    };
+    return Stack(
+      children: [
+        Positioned(
+          left: (view.width - w) / 2,
+          top: min(0, (room.height - h) / 2),
+          width: w,
+          height: h,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(child: _soften(layer('map', 1))),
+              Positioned.fill(
+                child: _soften(layer('sea_night', (1 - day) * .95)),
+              ),
+              for (var r = 1; r <= _data.fogRects.length; r++)
+                if (!open.contains(r))
+                  Positioned(
+                    left: _data.fogRects[r - 1].left * w,
+                    top: _data.fogRects[r - 1].top * h,
+                    width: _data.fogRects[r - 1].width * w,
+                    height: _data.fogRects[r - 1].height * h,
+                    // Castles show through, later chapters barely do.
+                    child: layer('fog_$r', r <= castles.length ? .78 : 1),
+                  ),
+              for (final MapEntry(key: r, value: name)
+                  in _lockedRegions.entries)
+                _place(
+                  _data.centers[r],
+                  Size(w, h),
+                  name,
+                  icon: Icons.lock_rounded,
+                  onTap: () => setState(() => _locked = name),
+                ),
+              for (var i = 0; i < castles.length; i++)
+                _place(
+                  _data.centers[_region(i)],
+                  Size(w, h),
+                  castles[i].name,
+                  stars: widget.progress.castle(castles[i].id).bestStars,
+                  selected: i == _index && _locked == null,
+                  onTap: () => _select(i),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Fades the edges of a picture into the sea around it.
+  Widget _soften(Widget child) {
+    Shader fade(Rect rect, Alignment a, Alignment b) => LinearGradient(
+      begin: a,
+      end: b,
+      colors: const [
+        Colors.transparent,
+        Colors.black,
+        Colors.black,
+        Colors.transparent,
+      ],
+      stops: const [0, .09, .91, 1],
+    ).createShader(rect);
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (r) =>
+          fade(r, Alignment.centerLeft, Alignment.centerRight),
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (r) =>
+            fade(r, Alignment.topCenter, Alignment.bottomCenter),
+        child: child,
+      ),
+    );
+  }
+
+  Widget _place(
+    Offset at,
+    Size s,
+    String name, {
+    required VoidCallback onTap,
+    IconData? icon,
+    int stars = 0,
+    bool selected = false,
+  }) {
+    const width = 150.0;
+    return Positioned(
+      left: at.dx * s.width - width / 2,
+      // The label sits under the castle.
+      top: at.dy * s.height - (icon == null ? 34 : 20),
+      width: width,
+      child: Semantics(
+        button: true,
+        selected: selected,
+        label: stars > 0 ? '$name, $stars yıldız' : name,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.only(top: icon == null ? 44 : 0),
+            child: AnimatedBuilder(
+              animation: _clock,
+              builder: (_, child) => Transform.scale(
+                scale: selected ? 1.04 + _clock.value * .06 : 1,
+                child: child,
+              ),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected ? Palette.lamp : const Color(0xE60D242B),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: icon != null
+                          ? Palette.fog
+                          : selected
+                          ? Colors.white
+                          : Palette.lamp,
+                      width: 2,
+                    ),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      children: [
+                        if (icon != null) ...[
+                          Icon(icon, size: 16, color: Palette.fog),
+                          const SizedBox(width: 4),
+                        ],
+                        Text(
+                          name,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: selected ? Palette.ink : Palette.paper,
+                          ),
+                        ),
+                        for (var i = 0; i < stars; i++)
+                          Icon(
+                            Icons.star_rounded,
+                            size: 17,
+                            color: selected
+                                ? const Color(0xFFA35400)
+                                : Palette.lamp,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _panel(int free) => Row(
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      Expanded(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 90),
+          child: SingleChildScrollView(
+            child: CrowSays(
+              _locked != null
+                  ? '$_locked çevresinde sis henüz çok yoğun Komutanım. Oraya '
+                        'sonraki bölümde gideceğiz.'
+                  : free == castles.length
+                  ? 'Dört kale de ışıl ışıl! İstediğimizde yeniden yarışırız.'
+                  : '${castles[_index].name}: ${castles[_index].unit}. '
+                        'Hangi kaleye yürüyelim?',
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(width: 12),
+      SizedBox(
+        width: 180,
+        child: GameButton.text(
+          _freed(_index) ? 'Yeniden savaş' : 'Yürüyelim!',
+          onTap: _locked != null
+              ? null
+              : () => Navigator.of(context).pop(_index),
+        ),
+      ),
+    ],
+  );
+}

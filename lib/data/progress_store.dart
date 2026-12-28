@@ -11,6 +11,9 @@ import '../domain/progress.dart';
 class ProgressStore extends ValueNotifier<Progress> {
   ProgressStore([super.value = const Progress()]);
 
+  /// The current day. Tests replace it.
+  int Function() today = () => dayNumber(DateTime.now());
+
   void update(Progress Function(Progress now) change) => value = change(value);
 }
 

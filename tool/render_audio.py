@@ -189,6 +189,14 @@ def effects():
     save('coins', seq(.6, *[(i * .06, bell(f, .4, 12), .6) for i, f in enumerate((1976, 2637, 2093, 2794, 3136))]), .34)
     s = 1.7; t = t_(s); w = noise(s)[:len(t)]; save('darkness', room(lp(w, 700) * env(len(t), .5, 1.0) * 1.2 + .5 * np.sin(2 * np.pi * np.cumsum(220 * np.exp(-t * 1.1) + 45) / SR) * env(len(t), .05, 1.2) + .25 * bp(w, 2000, 6000) * env(len(t), .01, .3), 2., .4), .55)
     big = [(0, 62, .3), (.3, 66, .3), (.6, 69, .3), (.9, 74, .75), (1.7, 71, .3), (2.0, 74, .3), (2.3, 78, 1.8)]; x = seq(4.6, *[(a, horn(m, d), .85) for a, m, d in big], *[(a, horn(m - 12, d), .35) for a, m, d in big], (.9, horn(66, .75), .35), (2.3, horn(74, 1.8), .5), (2.3, horn(69, 1.8), .4), *[(a, dum(.5, 66), .8) for a in (0, .9, 1.7, 2.3, 2.6, 2.75)], *[(2.3 + i * .09, bell(hz(m), 1., 4), .16) for i, m in enumerate((74, 78, 81, 86, 90, 93, 98))], (2.35, crowd(2., .3), .28)); save('freed', room(x, 2., .32), .74)
+    helpers()
+
+
+def helpers():
+    t = t_(.45); swish = bp(noise(.45), 1200, 6500)[:len(t)] * np.exp(-((t - .13) / .07) ** 2)
+    save('arrow', room(seq(.9, (0, pluck(50, .3, .8), .7), (.02, swish, .8), (.26, dum(.25, 150), .8), (.27, bp(noise(.08), 700, 3500) * np.exp(-t_(.08) * 60), .6)), .8, .18), .55)
+    save('shield', room(seq(1.2, (0, dum(.35, 95), .8), (.01, bell(311, 1., 6), .45), (.01, bell(466, 1., 7), .3), (.12, bell(932, .9, 6), .25)), 1.1, .28), .55)
+
 
 
 if __name__ == '__main__':

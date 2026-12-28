@@ -9,8 +9,10 @@ import '../domain/question.dart';
 import 'battle_screen.dart';
 import 'battlefield.dart';
 import 'game_widgets.dart';
+import 'land_map_screen.dart';
 import 'story_screen.dart';
 import 'theme.dart';
+import 'town_screen.dart';
 import 'world.dart';
 
 /// The story of a new game, followed by the camp.
@@ -76,18 +78,15 @@ class _CampScreenState extends State<CampScreen> {
   }
 
   Future<void> _march() async {
-    final battle = Battle(
-      castle: _castle,
-      gold: _progress.gold,
-      army: _progress.army,
-      securedRegions: _record.securedRegions,
-    );
+    final battle = _progress.startBattle(_castle, widget.store.today());
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => BattleScreen(
           battle: battle,
           // Saved after every answer, so closing the app loses nothing.
-          onChanged: () => widget.store.update((now) => now.withBattle(battle)),
+          onChanged: (result) => widget.store.update(
+            (now) => now.afterAnswer(battle, result, widget.store.today()),
+          ),
         ),
       ),
     );
@@ -97,6 +96,46 @@ class _CampScreenState extends State<CampScreen> {
       // A victory leads on to the next foggy castle.
       if (battle.phase == BattlePhase.won) _index = _firstFoggy(_index);
     });
+    _endChapter();
+  }
+
+  bool get _allFreed => castles.every((c) => _progress.castle(c.id).freed);
+
+  /// Plays once, after the last castle.
+  void _endChapter() {
+    if (!_allFreed || _progress.endingSeen) return;
+    widget.store.update((now) => now.copyWith(endingSeen: true));
+    _playEnding();
+  }
+
+  Future<void> _playEnding() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (context) => StoryScreen.ending(
+          army: _progress.army,
+          onDone: () => Navigator.of(context).pop(),
+        ),
+      ),
+    );
+    if (mounted) GameAudio.instance.music(Music.camp);
+  }
+
+  Future<void> _openLand() async {
+    final index = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        builder: (_) => LandMapScreen(progress: _progress, selected: _index),
+      ),
+    );
+    if (index == null || !mounted) return;
+    setState(() => _index = index);
+    await _march();
+  }
+
+  Future<void> _openTown() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => TownScreen(store: widget.store)),
+    );
+    if (mounted) setState(() {});
   }
 
   Future<void> _restart() async {
@@ -131,7 +170,9 @@ class _CampScreenState extends State<CampScreen> {
     );
   }
 
-  void _replayStory() => Navigator.of(context).push<void>(
+  void _replayStory() => _allFreed ? _playEnding() : _replayOpening();
+
+  void _replayOpening() => Navigator.of(context).push<void>(
     MaterialPageRoute(
       builder: (context) =>
           StoryScreen(onDone: () => Navigator.of(context).pop()),
@@ -152,7 +193,10 @@ class _CampScreenState extends State<CampScreen> {
             child: Row(
               children: [
                 Expanded(
-                  child: Align(alignment: Alignment.topLeft, child: _title()),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: SingleChildScrollView(child: _title()),
+                  ),
                 ),
                 SizedBox(width: 330, child: Center(child: _panel(freed))),
               ],
@@ -197,11 +241,11 @@ class _CampScreenState extends State<CampScreen> {
     },
   );
 
-  Widget _title() => const Column(
+  Widget _title() => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
+      const Text(
         'Sis Diyarı',
         style: TextStyle(
           fontSize: 50,
@@ -211,7 +255,7 @@ class _CampScreenState extends State<CampScreen> {
           shadows: _shadow,
         ),
       ),
-      Text(
+      const Text(
         '5. Diyar, Son Kamp',
         style: TextStyle(
           fontSize: 19,
@@ -219,9 +263,54 @@ class _CampScreenState extends State<CampScreen> {
           shadows: _shadow,
         ),
       ),
-      SizedBox(height: 6),
-      SoundButton(),
+      const SizedBox(height: 8),
+      _place(Icons.map_rounded, 'Diyar haritası', _openLand),
+      const SizedBox(height: 6),
+      _place(Icons.location_city_rounded, 'Şehir', _openTown, news: _townNews),
+      const SizedBox(height: 6),
+      const SoundButton(),
     ],
+  );
+
+  /// Something to do in the town: a building to build or a page to clear.
+  bool get _townNews =>
+      Building.values.any(_progress.canBuild) ||
+      _progress.buildings.contains(Building.library) &&
+          _progress.pages.any((page) => page.due <= widget.store.today());
+
+  Widget _place(
+    IconData icon,
+    String text,
+    VoidCallback onTap, {
+    bool news = false,
+  }) => SizedBox(
+    width: 178,
+    child: Badge(
+      isLabelVisible: news,
+      smallSize: 15,
+      backgroundColor: Palette.brick,
+      child: GameButton(
+        onTap: onTap,
+        color: const Color(0xFF2F7F86),
+        ink: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          children: [
+            Icon(icon, size: 24),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 
   static const _shadow = [
