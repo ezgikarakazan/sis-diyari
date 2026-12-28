@@ -5,21 +5,42 @@ import 'question.dart';
 
 /// What the player has achieved in one castle.
 class CastleProgress {
-  const CastleProgress({this.securedRegions = 0, this.bestStars = 0});
+  const CastleProgress({
+    this.securedRegions = 0,
+    this.bestStars = 0,
+    this.siege = const Siege(),
+  });
 
   factory CastleProgress.fromJson(Map<String, Object?> json) => CastleProgress(
     securedRegions: _count(json['securedRegions']),
-    bestStars: min(BattleRules.startingShields, _count(json['bestStars'])),
+    bestStars: min(3, _count(json['bestStars'])),
+    siege: Siege(
+      regions: min(BattleRules.pathLength, _count(json['regions'])),
+      hits: _count(json['hits']),
+      shields: _count(json['shields']) == 0
+          ? BattleRules.startingShields
+          : _count(json['shields']),
+      missed: _count(json['missed']),
+    ),
   );
 
   final int securedRegions;
   final int bestStars;
+
+  /// The siege under way.
+  final Siege siege;
 
   bool get freed => bestStars > 0;
 
   Map<String, Object?> toJson() => {
     'securedRegions': securedRegions,
     'bestStars': bestStars,
+    if (siege.started) ...{
+      'regions': siege.regions,
+      'hits': siege.hits,
+      'shields': siege.shields,
+      'missed': siege.missed,
+    },
   };
 }
 
@@ -83,7 +104,7 @@ enum Building {
   barracks(
     'Kışla',
     150,
-    'Okçu ve Kalkancı savaşta sana yardım eder. Her biri savaş başına bir kez '
+    'Okçu ve Kalkancı savaşta sana yardım eder. Her biri her bölgede bir kez '
         'kullanılır.',
   );
 
@@ -97,6 +118,7 @@ enum Building {
 /// Everything that is kept when the game closes. Holds no personal data.
 class Progress {
   const Progress({
+    this.grade,
     this.gold = 0,
     this.army = BattleRules.startingArmy,
     this.castles = const {},
@@ -104,7 +126,7 @@ class Progress {
     this.buildings = const {},
     this.recent = const [],
     this.storySeen = false,
-    this.endingSeen = false,
+    this.endingsSeen = const {},
     this.muted = false,
   });
 
@@ -114,7 +136,15 @@ class Progress {
     final pages = json['pages'];
     final buildings = json['buildings'];
     final recent = json['recent'];
+    final endings = json['endings'];
+    final grade = json['grade'];
     return Progress(
+      grade: grades.contains(grade)
+          ? grade! as int
+          // Games saved before the school year was asked were for year five.
+          : castles is Map && castles.isNotEmpty
+          ? grades.first
+          : null,
       gold: _count(json['gold']),
       army: max(BattleRules.startingArmy, _count(json['army'])),
       castles: {
@@ -134,15 +164,25 @@ class Progress {
       },
       recent: [if (recent is List) ...recent.whereType<bool>()],
       storySeen: json['storySeen'] == true,
-      endingSeen: json['endingSeen'] == true,
+      endingsSeen: {
+        if (json['endingSeen'] == true) grades.first,
+        if (endings is List)
+          for (final grade in grades)
+            if (endings.contains(grade)) grade,
+      },
       muted: json['muted'] == true,
     );
   }
 
+  /// The school years the game has questions for.
+  static const grades = [5, 6, 7, 8];
+
+  /// The player's school year; null until it has been asked.
+  final int? grade;
   final int gold;
   final int army;
 
-  /// By castle id.
+  /// By castle id. Castles of other school years are kept too.
   final Map<String, CastleProgress> castles;
 
   /// Missed topics that are not learned yet.
@@ -152,7 +192,9 @@ class Progress {
   /// The latest first tries, for the quiet difficulty adjustment.
   final List<bool> recent;
   final bool storySeen;
-  final bool endingSeen;
+
+  /// School years whose ending has been shown.
+  final Set<int> endingsSeen;
   final bool muted;
 
   CastleProgress castle(String id) => castles[id] ?? const CastleProgress();
@@ -184,6 +226,7 @@ class Progress {
     gold: gold,
     army: army,
     securedRegions: this.castle(castle.id).securedRegions,
+    siege: this.castle(castle.id).siege,
     units: units,
     dueTopics: dueTopics(castle.id, today),
     recent: recent,
@@ -200,6 +243,7 @@ class Progress {
   );
 
   Progress copyWith({
+    int? grade,
     int? gold,
     int? army,
     Map<String, CastleProgress>? castles,
@@ -207,9 +251,10 @@ class Progress {
     Set<Building>? buildings,
     List<bool>? recent,
     bool? storySeen,
-    bool? endingSeen,
+    Set<int>? endingsSeen,
     bool? muted,
   }) => Progress(
+    grade: grade ?? this.grade,
     gold: gold ?? this.gold,
     army: army ?? this.army,
     castles: castles ?? this.castles,
@@ -217,7 +262,7 @@ class Progress {
     buildings: buildings ?? this.buildings,
     recent: recent ?? this.recent,
     storySeen: storySeen ?? this.storySeen,
-    endingSeen: endingSeen ?? this.endingSeen,
+    endingsSeen: endingsSeen ?? this.endingsSeen,
     muted: muted ?? this.muted,
   );
 
@@ -275,16 +320,18 @@ class Progress {
         id: CastleProgress(
           securedRegions: battle.securedRegions,
           bestStars: max(castle(id).bestStars, battle.stars),
+          siege: battle.siege,
         ),
       },
     );
   }
 
-  /// A new game. Settings stay as they are.
-  Progress restarted() => Progress(muted: muted);
+  /// A new game. Settings and the school year stay as they are.
+  Progress restarted() => Progress(grade: grade, muted: muted);
 
   Map<String, Object?> toJson() => {
     'version': 1,
+    'grade': ?grade,
     'gold': gold,
     'army': army,
     'castles': {
@@ -294,7 +341,7 @@ class Progress {
     'buildings': [for (final building in buildings) building.name],
     'recent': recent,
     'storySeen': storySeen,
-    'endingSeen': endingSeen,
+    'endings': [...endingsSeen],
     'muted': muted,
   };
 }

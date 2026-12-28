@@ -20,6 +20,8 @@ class LandMapScreen extends StatefulWidget {
   });
 
   final Progress progress;
+
+  /// Index among the castles of the player's school year.
   final int selected;
 
   @override
@@ -42,6 +44,8 @@ class _LandMapScreenState extends State<LandMapScreen>
   String? _locked;
 
   static const MapData _data = landMap;
+
+  late final castles = castlesOf(widget.progress.grade!);
 
   bool _freed(int index) => widget.progress.castle(castles[index].id).freed;
   int _region(int index) => _castleRegions[castles[index].map]!;

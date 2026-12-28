@@ -7,6 +7,7 @@ import 'audio/device_audio.dart';
 import 'audio/game_audio.dart';
 import 'data/progress_store.dart';
 import 'ui/camp_screen.dart';
+import 'ui/grade_screen.dart';
 import 'ui/theme.dart';
 
 Future<void> main() async {
@@ -50,16 +51,27 @@ class _SisDiyariAppState extends State<SisDiyariApp> {
   void _rememberMute() =>
       widget.store.update((now) => now.copyWith(muted: _muted.value));
 
+  final _navigator = GlobalKey<NavigatorState>();
+
+  Widget _start() => widget.store.value.storySeen
+      ? CampScreen(store: widget.store)
+      : OpeningStory(store: widget.store);
+
+  void _begin() => _navigator.currentState!.pushReplacement(
+    MaterialPageRoute<void>(builder: (_) => _start()),
+  );
+
   @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: _navigator,
     title: 'Sis Diyarı',
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
     builder: (context, child) => _LandscapeOnly(child: child!),
     // The story plays by itself only the first time.
-    home: widget.store.value.storySeen
-        ? CampScreen(store: widget.store)
-        : OpeningStory(store: widget.store),
+    home: widget.store.value.grade == null
+        ? GradeScreen(store: widget.store, onDone: _begin)
+        : _start(),
   );
 }
 

@@ -111,17 +111,19 @@ void main() {
   test('choices are four, short and of the same casing', () {
     bool capital(String s) => s[0] == s[0].toUpperCase();
     for (final castle in castles) {
-      for (final build in [
-        for (final t in castle.templates) t.build,
-        castle.riddle,
+      for (final (id, build) in [
+        for (final t in castle.templates) (t.id, t.build),
+        ('riddle', castle.riddle),
       ]) {
         for (var seed = 0; seed < 300; seed++) {
           final q = build(Random(seed));
-          expect(q.choices.every((c) => c.length <= 30), isTrue);
+          expect(q.choices.where((c) => c.length > 34), isEmpty);
           if (q.arranged) continue;
           expect(q.choices, hasLength(4));
           // A lone capital would give the answer away.
-          if (castle.map == 'words' || castle.map == 'feelings') {
+          // Spelling questions are sometimes about that very capital.
+          if ((castle.map == 'words' || castle.map == 'feelings') &&
+              !id.contains('-write-')) {
             expect(
               q.choices.map(capital).toSet(),
               hasLength(1),

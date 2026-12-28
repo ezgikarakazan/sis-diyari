@@ -36,9 +36,9 @@ class BattlefieldPainter extends CustomPainter {
   /// Height of the rearmost row.
   final double ground;
 
-  static const chargeSeconds = 5.0;
+  static const chargeSeconds = 6.6;
   static const clash = 1.45;
-  static const cheerFrom = 3.5;
+  static const cheerFrom = 5.0;
   static const _rows = 6;
   static const _maxDrawn = 110;
 
@@ -130,11 +130,11 @@ class BattlefieldPainter extends CustomPainter {
       return (x, charge < start ? Move.idle : Move.run, 0);
     }
     if (charge < cheerFrom + scatter(i, 2) * .3) {
-      final push = sin(charge * 7 + i) * w * .008 + (charge - clash) * w * .02;
+      final push = sin(charge * 7 + i) * w * .008 + (charge - clash) * w * .012;
       return (meet + push, Move.strike, 0);
     }
     return (
-      meet + (cheerFrom - clash) * w * .02,
+      meet + (cheerFrom - clash) * w * .012,
       Move.cheer,
       sin(charge * 8 + i * 1.3).abs() * .05,
     );
@@ -154,7 +154,7 @@ class BattlefieldPainter extends CustomPainter {
     final t = ((charge - .3 - scatter(i, 12) * .2) / 1.05).clamp(0.0, 1.0);
     final x = home + (meet - home) * Curves.easeInQuad.transform(t);
     final hop = sin(charge * 11 + i).abs() * .13;
-    final pop = clash + .15 + 1.6 * ((i + scatter(i, 13)) / foggies);
+    final pop = clash + .15 + 3.0 * ((i + scatter(i, 13)) / foggies);
     return (x, hop, ((charge - pop) / .62).clamp(0.0, 1.0));
   }
 

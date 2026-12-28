@@ -7,6 +7,7 @@ import 'pickers.dart';
 /// approval.
 final wordCastle = Castle(
   id: 'turkish5-play-square',
+  grade: 5,
   map: 'words',
   name: 'Oyun Meydanı',
   region: 'Sözvadi',

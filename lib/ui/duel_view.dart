@@ -11,22 +11,31 @@ import 'game_widgets.dart';
 import 'theme.dart';
 import 'world.dart';
 
-/// The face-off where a question is asked: commander on one side, fog on the other.
+/// The face-off with a region's guardian. The player picks how hard to strike,
+/// answers, and each right answer clears some of the guardian's fog. When none
+/// is left the army charges.
+///
+/// At the castle gate, and in practice, there is a single question instead.
 class DuelView extends StatefulWidget {
   const DuelView({
     required this.battle,
     required this.onWon,
     required this.onContinue,
     this.onAnswered,
+    this.practice = false,
     super.key,
   });
 
   final Battle battle;
 
-  /// Called when the celebration of a correct answer ends.
+  /// One question and out, without a guardian.
+  final bool practice;
+
+  /// Called when the region, the gate or the practice question is won and the
+  /// charge has ended.
   final VoidCallback onWon;
 
-  /// Called once the solution has been read.
+  /// Called once the solution has been read and this fight cannot go on.
   final VoidCallback onContinue;
 
   /// Called right after every answer.
@@ -45,19 +54,46 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
   /// The charge. [BattlefieldPainter.chargeSeconds] turns its value into seconds.
   late final _charge = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 5000),
+    duration: Duration(
+      milliseconds: (BattlefieldPainter.chargeSeconds * 1000).round(),
+    ),
+  );
+
+  /// The commander's leap at the guardian after a right answer.
+  late final _strike = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1300),
   );
   late final _shake = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 600),
   );
 
-  late final Question _question = widget.battle.question!;
+  Question get _question => widget.battle.question!;
   late final bool _gate = widget.battle.atGate;
+
+  /// A guardian to wear down, rather than a single question.
+  late final bool _siege = !_gate && !widget.practice;
   late final int _army = widget.battle.army;
-  late final int _foggies = _gate
+  late final int _region = widget.battle.steps;
+  late final int _full = widget.battle.guardian;
+  late int _left = widget.battle.guardianLeft;
+
+  /// How much the last blow took.
+  int _blow = 0;
+
+  /// The guardian's helpers thin out along with its fog.
+  int get _foggies => _gate
       ? 26
-      : 6 + 6 * (widget.battle.difficulty?.steps ?? 1);
+      : _siege
+      ? 4 + (16 * _left / _full).ceil()
+      : 10;
+
+  bool get _picking =>
+      _siege &&
+      !_correct &&
+      _waiting == null &&
+      _battle.phase == BattlePhase.choosing;
   late final double _light = widget.battle.steps / BattleRules.pathLength * .5;
   final _scroll = ScrollController();
 
@@ -85,6 +121,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
   void dispose() {
     _enter.dispose();
     _charge.dispose();
+    _strike.dispose();
     _shake.dispose();
     _scroll.dispose();
     super.dispose();
@@ -133,9 +170,17 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
           : Sfx.correct,
     );
     if (_correct) {
+      final left = !_siege || _battle.steps > _region
+          ? 0
+          : _battle.guardianLeft;
+      _blow = _left - left;
       if (!_still) {
-        await Future<void>.delayed(const Duration(milliseconds: 550));
+        await Future<void>.delayed(const Duration(milliseconds: 500));
         if (!mounted) return;
+      }
+      if (_siege && !await _hit(left)) return;
+      if (left > 0) return;
+      if (!_still) {
         GameAudio.instance.music(null);
         await _charge.forward(from: 0).orCancel.catchError((_) {});
         if (!mounted) return;
@@ -154,6 +199,48 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     }
   }
 
+  /// Lands the blow. Returns false when the screen is gone.
+  Future<bool> _hit(int left) async {
+    if (!_still) {
+      GameAudio.instance.play(Sfx.arrow);
+      Future<void>.delayed(const Duration(milliseconds: 480), () {
+        if (!mounted) return;
+        GameAudio.instance.play(Sfx.clash);
+        setState(() => _left = left);
+      });
+      await _strike.forward(from: 0).orCancel.catchError((_) {});
+      if (!mounted) return false;
+    }
+    setState(() {
+      _left = left;
+      _strike.value = 0;
+      // The last blow leads straight into the charge.
+      if (left > 0) _correct = false;
+    });
+    return true;
+  }
+
+  void _pick(Difficulty difficulty) => setState(() {
+    _battle.choose(difficulty);
+    _arrived = true;
+    _tens = _ones = 0;
+    _board = GlobalKey();
+    GameAudio.instance.play(Sfx.tap);
+    if (!_still) _enter.forward(from: .3);
+  });
+
+  void _understood() {
+    if (_siege) _battle.continueAfterSolution();
+    if (_picking) {
+      setState(() {});
+    } else {
+      widget.onContinue();
+    }
+  }
+
+  /// Both sides have taken their places once; questions do not repeat it.
+  var _arrived = false;
+
   double _part(double begin, double end, [Curve curve = Curves.easeOutBack]) =>
       Interval(begin, end, curve: curve).transform(_enter.value);
 
@@ -170,7 +257,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     excludeFromSemantics: true,
     onTap: _skip,
     child: AnimatedBuilder(
-      animation: Listenable.merge([_enter, _charge, _shake]),
+      animation: Listenable.merge([_enter, _charge, _shake, _strike]),
       builder: (context, _) {
         final clash = (_seconds - BattlefieldPainter.clash).abs() < .5
             ? sin(_seconds * 60) * 3
@@ -184,8 +271,12 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
             fit: StackFit.expand,
             children: [
               LayoutBuilder(builder: (_, box) => _field(box.biggest)),
+              if (_strike.value > .36 && _strike.value < .75) _flash(),
               _shout(),
-              if (!_charge.isAnimating && _charge.value == 0)
+              if (_siege && _charge.value == 0) _guardianBar(),
+              if (!_charge.isAnimating &&
+                  _charge.value == 0 &&
+                  _strike.value == 0)
                 SafeArea(
                   minimum: const EdgeInsets.fromLTRB(12, 6, 12, 10),
                   child: LayoutBuilder(
@@ -200,12 +291,16 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
   );
 
   Widget _field(Size size) {
-    final arrive = _part(0, .7, Curves.easeOutCubic);
+    final arrive = _arrived ? 1.0 : _part(0, .7, Curves.easeOutCubic);
+    final leap = _leap;
+    final hurt = _strike.value > .36
+        ? sin((_strike.value - .36) / .64 * pi) * .05
+        : 0.0;
     final run = Curves.easeInOut.transform((_seconds / 2).clamp(0.0, 1.0));
     final camera = .22 + run * .30;
     final view = WorldFrame(size, camera: camera);
     final win = (_seconds - BattlefieldPainter.cheerFrom).clamp(0.0, 1.0);
-    final shove = _failed || _battle.hintVisible
+    final shove = _failed || _battle.hintVisible && !_picking
         ? .45 + sin(_shake.value * pi) * .55
         : 0.0;
     final hop = _seconds > .1 && _seconds < 1.9
@@ -229,19 +324,33 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         ground: .60 + run * .08,
       ),
       actors: [
-        if (_gate)
+        if (!widget.practice)
           Placed(
-            Actor.keeper,
-            foot: view.at(.86 + (1 - arrive) * .3, .80 + run * .08),
-            height: .66 * view.scale,
+            _gate ? Actor.keeper : Actor.foggy,
+            foot: view.at(
+              (_gate ? .86 : .82) +
+                  (1 - arrive) * .3 +
+                  hurt -
+                  shove * .05 -
+                  run * .08 +
+                  (_seconds > BattlefieldPainter.clash
+                      ? sin(_seconds * 9) * .012
+                      : 0),
+              .82 + run * .08,
+            ),
+            // It shrinks a little with every blow.
+            height:
+                (_gate ? .66 : .50 + .16 * _left / _full) *
+                (1 - win * .3) *
+                view.scale,
             opacity: 1 - win,
             flip: true,
           ),
         Placed(
           Actor.commander,
           foot: view.at(
-            .37 - (1 - arrive) * .6 - shove * .03 + run * .14,
-            .83 + run * .09 - hop,
+            .37 - (1 - arrive) * .6 - shove * .03 + run * .14 + leap * .33,
+            .83 + run * .09 - hop - sin(leap * pi) * .10,
           ),
           height: .47 * view.scale,
         ),
@@ -249,15 +358,115 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     );
   }
 
+  /// How close the commander is to the guardian, 0–1: there fast, back slowly.
+  double get _leap {
+    final t = _strike.value;
+    return t < .38
+        ? Curves.easeIn.transform(t / .38)
+        : t < .55
+        ? 1
+        : 1 - Curves.easeInOut.transform((t - .55) / .45);
+  }
+
+  /// Light bursting where the lantern meets the fog.
+  Widget _flash() {
+    final t = (_strike.value - .36) / .39;
+    return IgnorePointer(
+      child: Align(
+        alignment: const Alignment(.58, .12),
+        child: Opacity(
+          opacity: (1 - t).clamp(0, 1),
+          child: Container(
+            width: 120 + 240 * t,
+            height: 120 + 240 * t,
+            decoration: const BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [Colors.white, Color(0xAAFFC145), Color(0x00FFC145)],
+                stops: [0, .35, 1],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static const _guardians = [
+    'Unutkan Bekçi',
+    'Dalgın Dev',
+    'Puslu Pençe',
+    'Uykucu Gölge',
+    'Şaşkın Duman',
+    'Karışık Kâhya',
+    'Sessiz Fırtına',
+    'Büyük Unutkan',
+  ];
+
+  /// Name and remaining fog, under the counters on the right.
+  Widget _guardianBar() => SafeArea(
+    minimum: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+    child: Align(
+      alignment: Alignment.topRight,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 56),
+        child: Semantics(
+          label: '${_guardians[_region]}, kalan sis $_left / $_full',
+          excludeSemantics: true,
+          child: Container(
+            width: 206,
+            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+            decoration: BoxDecoration(
+              color: const Color(0xD90D242B),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Palette.fog, width: 1.5),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    _guardians[_region],
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(end: _left / _full),
+                    duration: pace(context, 500),
+                    builder: (_, value, _) => LinearProgressIndicator(
+                      value: value,
+                      minHeight: 13,
+                      color: const Color(0xFFB9A7E8),
+                      backgroundColor: const Color(0xFF3A3350),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
   Widget _shout() {
     final text = _seconds > BattlefieldPainter.cheerFrom
         ? 'Zafer!'
         : _seconds > 0 && _seconds < 1.5
         ? 'Hücum!'
+        : _strike.value > .36
+        ? '−$_blow sis!'
         : _correct && _seconds == 0
         ? 'Doğru!'
         : _shake.isAnimating
-        ? 'Az kaldı!'
+        ? (_failed ? 'Kalkan!' : 'Az kaldı!')
         : null;
     return IgnorePointer(
       child: Align(
@@ -282,7 +491,13 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     // On narrow screens the question drops below the counters.
     final narrow = size.width < 760;
     final side = narrow ? 0.0 : min(236.0, (size.width - 380) / 2);
-    final bar = narrow ? 50.0 : 0.0;
+    // The guardian's bar needs a line of its own there too.
+    final bar = !narrow
+        ? 0.0
+        : _siege
+        ? 104.0
+        : 50.0;
+    if (_picking) return _attacks();
     return Column(
       children: [
         SizedBox(height: bar),
@@ -314,6 +529,40 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
       ],
     );
   }
+
+  /// The three blows to choose from.
+  Widget _attacks() => Align(
+    alignment: Alignment.bottomCenter,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 760),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CrowSays(
+              _left == _full
+                  ? 'Bölgenin muhafızı bu! Her doğru cevap sisini dağıtır. '
+                        'Nasıl vuralım?'
+                  : _left <= Difficulty.hard.power
+                  ? 'Sisi iyice azaldı Komutanım, son vuruş olabilir!'
+                  : 'Güzel gidiyor! Sıradaki vuruşu seç.',
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (final d in Difficulty.values) ...[
+                  if (d != Difficulty.easy) const SizedBox(width: 10),
+                  Expanded(
+                    child: _AttackCard(difficulty: d, onTap: () => _pick(d)),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Widget _ask() => Column(
     mainAxisSize: MainAxisSize.min,
@@ -355,7 +604,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
           const SizedBox(width: 14),
           SizedBox(
             width: 150,
-            child: GameButton.text('Anladım', onTap: widget.onContinue),
+            child: GameButton.text('Anladım', onTap: _understood),
           ),
         ],
       );
@@ -385,8 +634,8 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
               ),
             ],
           );
-    if (_question.arranged) {
-      // The board needs the full width, so the hint goes above it.
+    if (_question.arranged || _long) {
+      // These need the full width, so the hint goes above them.
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -420,7 +669,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
   });
 
   /// Keeps the pieces in place when the layout around the board changes.
-  final _board = GlobalKey();
+  var _board = GlobalKey();
 
   Widget _arrange() => ArrangeBoard(
     key: _board,
@@ -431,7 +680,10 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
   );
 
   /// Words need more room than numbers do.
-  late final bool _wordy = _question.choices.any((c) => c.length > 5);
+  /// Too long for half the width that is left beside a hint.
+  bool get _long => _question.choices.any((c) => c.length > 12);
+
+  bool get _wordy => _question.choices.any((c) => c.length > 5);
 
   /// Choices sit in one row, or in two rows of two when they are long or the
   /// hint is open.
@@ -560,6 +812,56 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
       ],
     );
   }
+}
+
+/// A difficulty, shown as a blow of that strength.
+class _AttackCard extends StatelessWidget {
+  const _AttackCard({required this.difficulty, required this.onTap});
+
+  final Difficulty difficulty;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => GameButton(
+    onTap: onTap,
+    sound: null,
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+    color: switch (difficulty) {
+      Difficulty.easy => const Color(0xFF7CC576),
+      Difficulty.medium => Palette.lamp,
+      Difficulty.hard => const Color(0xFFF08A5D),
+    },
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          difficulty.label,
+          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+        ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            children: [
+              for (var i = 0; i < difficulty.power; i++)
+                const Icon(
+                  Icons.local_fire_department_rounded,
+                  size: 20,
+                  color: Palette.ink,
+                ),
+              const SizedBox(width: 6),
+              Text(
+                '${difficulty.gold} altın',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// A single-digit wheel of the lock on the castle gate.

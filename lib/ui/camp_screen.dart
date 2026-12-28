@@ -9,6 +9,7 @@ import '../domain/question.dart';
 import 'battle_screen.dart';
 import 'battlefield.dart';
 import 'game_widgets.dart';
+import 'grade_screen.dart';
 import 'land_map_screen.dart';
 import 'story_screen.dart';
 import 'theme.dart';
@@ -44,6 +45,8 @@ class CampScreen extends StatefulWidget {
 
 class _CampScreenState extends State<CampScreen> {
   Progress get _progress => widget.store.value;
+  int get _grade => _progress.grade!;
+  List<Castle> get castles => castlesOf(_grade);
   CastleProgress get _record => _progress.castle(_castle.id);
   Castle get _castle => castles[_index];
 
@@ -103,8 +106,10 @@ class _CampScreenState extends State<CampScreen> {
 
   /// Plays once, after the last castle.
   void _endChapter() {
-    if (!_allFreed || _progress.endingSeen) return;
-    widget.store.update((now) => now.copyWith(endingSeen: true));
+    if (!_allFreed || _progress.endingsSeen.contains(_grade)) return;
+    widget.store.update(
+      (now) => now.copyWith(endingsSeen: {...now.endingsSeen, _grade}),
+    );
     _playEnding();
   }
 
@@ -255,9 +260,9 @@ class _CampScreenState extends State<CampScreen> {
           shadows: _shadow,
         ),
       ),
-      const Text(
-        '5. Diyar, Son Kamp',
-        style: TextStyle(
+      Text(
+        '$_grade. Diyar, Son Kamp',
+        style: const TextStyle(
           fontSize: 19,
           fontWeight: FontWeight.w600,
           shadows: _shadow,
@@ -268,9 +273,44 @@ class _CampScreenState extends State<CampScreen> {
       const SizedBox(height: 6),
       _place(Icons.location_city_rounded, 'Şehir', _openTown, news: _townNews),
       const SizedBox(height: 6),
-      const SoundButton(),
+      Row(
+        children: [
+          const SoundButton(),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 124,
+            child: GameButton(
+              onTap: _changeGrade,
+              color: const Color(0xFFE9D8AE),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '$_grade. sınıf',
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     ],
   );
+
+  Future<void> _changeGrade() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (context) => GradeScreen(
+          store: widget.store,
+          onDone: () => Navigator.of(context).pop(),
+        ),
+      ),
+    );
+    if (mounted) setState(() => _index = _firstFoggy(0));
+  }
 
   /// Something to do in the town: a building to build or a page to clear.
   bool get _townNews =>
@@ -365,7 +405,11 @@ class _CampScreenState extends State<CampScreen> {
           ),
           const SizedBox(height: 10),
           GameButton.text(
-            freed ? 'Yeniden savaş' : 'Haritayı aç',
+            _record.siege.started
+                ? 'Kuşatmaya devam'
+                : freed
+                ? 'Yeniden savaş'
+                : 'Haritayı aç',
             onTap: _march,
           ),
           Wrap(

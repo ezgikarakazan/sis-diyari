@@ -200,7 +200,7 @@ class _TownScreenState extends State<TownScreen> {
         ),
       ),
     const Text(
-      'Her savaşta birer kez çağırabilirsin.',
+      'Her bölgede birer kez çağırabilirsin.',
       style: TextStyle(fontSize: 15, height: 1.3, color: Palette.fog),
     ),
   ];
@@ -277,6 +277,7 @@ class _PracticeScreenState extends State<PracticeScreen> {
     backgroundColor: Palette.deep,
     body: DuelView(
       battle: battle,
+      practice: true,
       onAnswered: (result) => widget.store.update(
         (now) => now.afterAnswer(
           battle,

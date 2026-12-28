@@ -1,6 +1,6 @@
 # Sis Diyarı
 
-An educational conquest game for 5th graders in Türkiye. A fog that makes people
+An educational conquest game for years 5 to 8 in Türkiye. A fog that makes people
 forget what they know has covered the land. The player is a young commander who
 answers questions to lead an army and free the castles. "Sis Diyarı" (Land of
 Fog) is a working title.
@@ -10,7 +10,7 @@ Turkish.
 
 | Map | Question | Victory |
 | --- | --- | --- |
-| ![The map lighting up region by region](docs/map.jpg) | ![A question asked between the army and the fog creatures](docs/question.jpg) | ![The army after winning](docs/victory.jpg) |
+| ![The map lighting up region by region](docs/map.jpg) | ![A question in a fight with a fog guardian](docs/question.jpg) | ![The army after winning](docs/victory.jpg) |
 
 | All castles | Putting in order |
 | --- | --- |
@@ -18,26 +18,35 @@ Turkish.
 
 ## What you can play today
 
-The first chapter is complete: an opening story, four castles in any order and a
-short ending. The game runs in landscape.
+The first chapter is complete for four school years. The first screen asks which
+year the player is in. Each year has four castles in any order, with an opening
+story and a short ending. The year can be changed at camp and progress is kept
+for each one. The game runs in landscape.
 
-| Castle | Subject | Unit |
+| Year | Maths | Turkish |
 | --- | --- | --- |
-| Kesir Köprüsü (Fraction Bridge) | Maths | Sayılar ve Nicelikler 2 |
-| Sayı Geçidi (Number Pass) | Maths | Sayılar ve Nicelikler 1 |
-| Oyun Meydanı (Play Square) | Turkish | Oyun Dünyası |
-| Duygu Bahçesi (Garden of Feelings) | Turkish | Duygularımı Tanıyorum |
+| 5 | Kesir Köprüsü, Sayı Geçidi | Oyun Meydanı, Duygu Bahçesi |
+| 6 | Çarpan Geçidi, Bilinmeyen Köprüsü | Söz Meydanı, Anlam Bahçesi |
+| 7 | Sıfırın Geçidi, Denge Köprüsü | Kelam Meydanı, Zaman Bahçesi |
+| 8 | Kuvvet Geçidi, Eğim Köprüsü | Cümle Meydanı, Mana Bahçesi |
+
+The topics follow the 2026–27 curriculum. All questions are drafts until a
+teacher approves them.
 
 How a battle works:
 
-- Eight foggy regions lie between the camp and the castle. A battle starts with
-  3 shields.
-- The player picks a target every turn: easy frees 1 region, medium 2, hard 3.
-- A correct answer sends the army charging, and the fog creatures dissolve into
-  light. Nobody dies and soldiers are never lost.
+- Eight foggy regions lie between the camp and the castle, and a fog guardian
+  holds each one.
+- A correct answer is a blow against the guardian. The player picks how hard to
+  strike: easy takes 2 of its strength, medium 3 and hard 4. A region usually
+  takes 5 or 6 questions, and up to about 10.
+- When the guardian falls, the army charges, the fog creatures dissolve into
+  light and the region is free. Nobody dies and soldiers are never lost.
 - The army starts with 10 villagers and grows by 10 with every freed region.
-- A first mistake gives a hint and a second try, which frees 1 region.
-- A second mistake costs a shield and shows the solution.
+- A first mistake gives a hint and a second try, which strikes with 1.
+- A second mistake costs one of 3 shields and shows the solution. Shields are
+  full again in the next region.
+- A guardian keeps its wounds when the player leaves and comes back.
 - A missed topic returns three questions later with new numbers.
 - A battle starts in foggy night, gets lighter with every region, and ends in
   daylight.
@@ -51,7 +60,7 @@ Between battles:
 
 - The land map shows every castle and the regions that wait for a later chapter.
 - Gold builds a library and barracks in the town. The barracks send archers, who
-  remove a wrong choice, and shield bearers, who add a shield, once per battle
+  remove a wrong choice, and shield bearers, who add a shield, once per region
   each.
 - A missed topic returns the next day and again two days later, in battle or in
   the library. Two correct answers on different days clear it and give the lost

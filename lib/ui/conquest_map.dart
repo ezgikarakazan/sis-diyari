@@ -294,7 +294,7 @@ class _ConquestMapState extends State<ConquestMap>
 
   Widget _target(int region, String label, Size s, double turn) {
     final at = _data.centers[region];
-    const size = 64.0;
+    final size = label.length > 2 ? 104.0 : 64.0;
     final dy = region == ConquestMap.gate ? 0.0 : .008 * s.height;
     return Positioned(
       left: at.dx * s.width - size / 2,
