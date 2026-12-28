@@ -13,9 +13,12 @@ import 'theme.dart';
 /// The whole battle: pick a target on the map, answer in the duel, then
 /// return to the map to free the regions that were won.
 class BattleScreen extends StatefulWidget {
-  const BattleScreen({required this.battle, super.key});
+  const BattleScreen({required this.battle, this.onChanged, super.key});
 
   final Battle battle;
+
+  /// Called whenever an answer changes the battle.
+  final VoidCallback? onChanged;
 
   @override
   State<BattleScreen> createState() => _BattleScreenState();
@@ -152,6 +155,7 @@ class _BattleScreenState extends State<BattleScreen>
               ? DuelView(
                   key: ObjectKey(_battle.question),
                   battle: _battle,
+                  onAnswered: widget.onChanged,
                   onWon: _celebrate,
                   onContinue: _afterSolution,
                 )

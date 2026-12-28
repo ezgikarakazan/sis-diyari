@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sis_diyari/audio/game_audio.dart';
 import 'package:sis_diyari/content/fraction_castle.dart';
+import 'package:sis_diyari/data/progress_store.dart';
 import 'package:sis_diyari/domain/battle.dart';
+import 'package:sis_diyari/domain/progress.dart';
 import 'package:sis_diyari/main.dart';
 import 'package:sis_diyari/ui/battle_screen.dart';
 import 'package:sis_diyari/ui/theme.dart';
@@ -35,7 +37,7 @@ void main() {
     tester,
   ) async {
     stopMotion(tester);
-    await tester.pumpWidget(const SisDiyariApp());
+    await tester.pumpWidget(SisDiyariApp(store: ProgressStore()));
     for (var i = 0; i < 5; i++) {
       await tester.tap(find.text('Devam'));
       await tester.pumpAndSettle();
@@ -52,7 +54,7 @@ void main() {
 
   testWidgets('story can be skipped', (tester) async {
     stopMotion(tester);
-    await tester.pumpWidget(const SisDiyariApp());
+    await tester.pumpWidget(SisDiyariApp(store: ProgressStore()));
     await tester.tap(find.text('Atla'));
     await tester.pumpAndSettle();
     expect(find.text('5. Diyar, Son Kamp'), findsOneWidget);
@@ -165,12 +167,77 @@ void main() {
 
   testWidgets('the sound button mutes and unmutes', (tester) async {
     stopMotion(tester);
-    await tester.pumpWidget(const SisDiyariApp());
+    await tester.pumpWidget(SisDiyariApp(store: ProgressStore()));
     await tester.tap(find.byTooltip('Sesi kapat'));
     await tester.pumpAndSettle();
     expect(GameAudio.instance.muted.value, isTrue);
     await tester.tap(find.byTooltip('Sesi aç'));
     await tester.pumpAndSettle();
     expect(GameAudio.instance.muted.value, isFalse);
+  });
+
+  testWidgets('a returning player skips the story and keeps the army', (
+    tester,
+  ) async {
+    stopMotion(tester);
+    final store = ProgressStore(
+      const Progress(gold: 42, army: 60, storySeen: true),
+    );
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    expect(find.text('Ordu: 60 asker    Altın: 42'), findsOneWidget);
+  });
+
+  testWidgets('every answer is saved, even if the battle is left early', (
+    tester,
+  ) async {
+    stopMotion(tester);
+    final store = ProgressStore(const Progress(storySeen: true));
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    await tester.tap(find.text('Haritayı aç'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Zor'));
+    await tester.pumpAndSettle();
+    final battle = tester
+        .widget<BattleScreen>(find.byType(BattleScreen))
+        .battle;
+    await tester.tap(find.text(battle.question!.answer));
+    await tester.pumpAndSettle();
+    expect((store.value.gold, store.value.army), (30, 40));
+    expect(store.value.castle(fractionCastle.id).securedRegions, 3);
+
+    await tester.tap(find.byTooltip('Kampa dön'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ordu: 40 asker    Altın: 30'), findsOneWidget);
+  });
+
+  testWidgets('starting over asks first, then plays the story again', (
+    tester,
+  ) async {
+    stopMotion(tester);
+    final store = ProgressStore(const Progress(army: 90, storySeen: true));
+    await tester.pumpWidget(SisDiyariApp(store: store));
+
+    Future<void> tapText(String text) async {
+      await tester.ensureVisible(find.text(text));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    await tapText('Baştan başla');
+    await tapText('Vazgeç');
+    expect(store.value.army, 90);
+    await tapText('Baştan başla');
+    await tapText('Sil ve baştan başla');
+    expect(store.value.army, BattleRules.startingArmy);
+    expect(find.text('Devam'), findsOneWidget);
+  });
+
+  testWidgets('the mute setting is remembered', (tester) async {
+    stopMotion(tester);
+    final store = ProgressStore(const Progress(storySeen: true));
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    await tester.tap(find.byTooltip('Sesi kapat'));
+    expect(store.value.muted, isTrue);
   });
 }

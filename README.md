@@ -31,7 +31,8 @@ Nicelikler 2".
   daylight.
 - At the castle gate, the answer to a riddle is dialled into a lock.
 
-Progress is not saved yet and resets when the app closes.
+Progress is saved after every answer. It stays on the device, holds no personal
+data and is never sent anywhere.
 
 ## Running it
 
@@ -48,6 +49,7 @@ flutter test
 | Folder | Contents |
 | --- | --- |
 | `lib/domain` | Battle rules, independent of the UI. Balance values live in `BattleRules` and `Difficulty` |
+| `lib/data` | Saving and loading progress |
 | `lib/content` | Castles and question templates |
 | `lib/audio` | Music and sound effects. Silent in tests |
 | `lib/ui` | Screens. `world.dart` draws light, fog and characters, `conquest_map.dart` the map, `duel_view.dart` the question and charge, `battlefield.dart` the army and fog creatures |
@@ -66,7 +68,7 @@ teacher has approved it.
 - [x] Opening story, scenes that turn from night to day
 - [x] Step-by-step battle, shields, hints
 - [x] Music and sound effects
-- [ ] Saving progress on the device
+- [x] Saving progress on the device
 - [ ] A landscape of its own for Kesir Köprüsü (the camp stands in for now)
 - [ ] A second maths castle
 - [ ] Two Turkish language castles

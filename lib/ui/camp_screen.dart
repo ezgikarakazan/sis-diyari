@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
 import '../content/fraction_castle.dart';
+import '../data/progress_store.dart';
 import '../domain/battle.dart';
+import '../domain/progress.dart';
 import 'battle_screen.dart';
 import 'battlefield.dart';
 import 'game_widgets.dart';
@@ -10,19 +12,36 @@ import 'story_screen.dart';
 import 'theme.dart';
 import 'world.dart';
 
-/// The last camp. Progress only lives in memory for now.
+/// The story of a new game, followed by the camp.
+class OpeningStory extends StatelessWidget {
+  const OpeningStory({required this.store, super.key});
+
+  final ProgressStore store;
+
+  @override
+  Widget build(BuildContext context) => StoryScreen(
+    onDone: () {
+      store.update((now) => now.copyWith(storySeen: true));
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => CampScreen(store: store)),
+      );
+    },
+  );
+}
+
+/// The last camp, where the army gathers between battles.
 class CampScreen extends StatefulWidget {
-  const CampScreen({super.key});
+  const CampScreen({required this.store, super.key});
+
+  final ProgressStore store;
 
   @override
   State<CampScreen> createState() => _CampScreenState();
 }
 
 class _CampScreenState extends State<CampScreen> {
-  int _gold = 0;
-  int _army = BattleRules.startingArmy;
-  int _secured = 0;
-  int _bestStars = 0;
+  Progress get _progress => widget.store.value;
+  CastleProgress get _castle => _progress.castle(fractionCastle.id);
 
   @override
   void initState() {
@@ -30,24 +49,64 @@ class _CampScreenState extends State<CampScreen> {
     GameAudio.instance.music(Music.camp);
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Returning players skip the story, so its pictures are loaded here too.
+    precacheWorld(context);
+  }
+
   Future<void> _march() async {
     final battle = Battle(
       castle: fractionCastle,
-      gold: _gold,
-      army: _army,
-      securedRegions: _secured,
+      gold: _progress.gold,
+      army: _progress.army,
+      securedRegions: _castle.securedRegions,
     );
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => BattleScreen(battle: battle)),
+      MaterialPageRoute(
+        builder: (_) => BattleScreen(
+          battle: battle,
+          // Saved after every answer, so closing the app loses nothing.
+          onChanged: () => widget.store.update((now) => now.withBattle(battle)),
+        ),
+      ),
     );
     if (!mounted) return;
     GameAudio.instance.music(Music.camp);
-    setState(() {
-      _gold = battle.gold;
-      _army = battle.army;
-      _secured = battle.securedRegions;
-      if (battle.stars > _bestStars) _bestStars = battle.stars;
-    });
+    setState(() {});
+  }
+
+  Future<void> _restart() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Palette.night,
+        title: const Text('Baştan başlayalım mı?'),
+        content: const Text(
+          'Ordun, altınların ve yıldızların silinir. Bu geri alınamaz.',
+          style: TextStyle(fontSize: 17),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Sil ve baştan başla'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            style: FilledButton.styleFrom(minimumSize: const Size(110, 48)),
+            child: const Text('Vazgeç'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    widget.store.update((now) => now.restarted());
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => OpeningStory(store: widget.store),
+      ),
+    );
   }
 
   void _replayStory() => Navigator.of(context).push<void>(
@@ -59,7 +118,7 @@ class _CampScreenState extends State<CampScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final freed = _bestStars > 0;
+    final freed = _castle.freed;
     return Scaffold(
       backgroundColor: Palette.deep,
       body: Stack(
@@ -94,7 +153,7 @@ class _CampScreenState extends State<CampScreen> {
         lantern: freed ? 1 : 0,
         crowd: (seconds) => BattlefieldPainter(
           seconds: seconds,
-          army: _army,
+          army: _progress.army,
           foggies: 0,
           light: light,
           ground: .68,
@@ -174,7 +233,7 @@ class _CampScreenState extends State<CampScreen> {
                   ),
                 ),
               ),
-              if (freed) Stars(count: _bestStars, size: 28),
+              if (freed) Stars(count: _castle.bestStars, size: 28),
             ],
           ),
           Text(
@@ -183,7 +242,7 @@ class _CampScreenState extends State<CampScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Ordu: $_army asker    Altın: $_gold',
+            'Ordu: ${_progress.army} asker    Altın: ${_progress.gold}',
             style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
@@ -195,16 +254,21 @@ class _CampScreenState extends State<CampScreen> {
             freed ? 'Yeniden savaş' : 'Haritayı aç',
             onTap: _march,
           ),
-          TextButton(
-            onPressed: _replayStory,
-            style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            child: const Text(
-              'Hikâyeyi yeniden izle',
-              style: TextStyle(fontSize: 16),
-            ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              _link('Hikâyeyi izle', _replayStory),
+              _link('Baştan başla', _restart),
+            ],
           ),
         ],
       ),
     ),
+  );
+
+  Widget _link(String text, VoidCallback onTap) => TextButton(
+    onPressed: onTap,
+    style: TextButton.styleFrom(minimumSize: const Size(120, 48)),
+    child: Text(text, style: const TextStyle(fontSize: 16)),
   );
 }
