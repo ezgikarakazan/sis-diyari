@@ -759,7 +759,7 @@ final insightCastle = Castle(
           'Yeni bir yol öneriyor.',
         ),
         (
-          '“Kimse halimizi sormuyor ki!”',
+          '“Kimse hâlimizi sormuyor ki!”',
           'yakınma',
           'pişmanlık|varsayım|öneri',
           'İlgisizlikten şikâyet ediyor.',

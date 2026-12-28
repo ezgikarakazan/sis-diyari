@@ -212,7 +212,7 @@ Question _powerValue(Random r) {
     prompt: 'Bu sayının değeri kaçtır?',
     answer: value,
     traps: [a * n, value ~/ a, a + n, value + a],
-    hint: '$a sayısını $n kez kendisiyle çarp.',
+    hint: '$n tane $a yaz ve hepsini birbiriyle çarp.',
     solution: '${List.filled(n, a).join(' × ')} = $value.',
     effort: 0,
   );
@@ -601,7 +601,7 @@ Question _cards(Random r) {
           _ => '20’ye',
         }} '
         'kadar numaralı kartlar var. Bakmadan bir kart çekiliyor.',
-    prompt: 'Kartın üstünde $name olma olasılığı kaçtır?',
+    prompt: 'Karttaki sayının $name olma olasılığı kaçtır?',
     answer: ratio(m, n),
     traps: [
       ratio(m + 1, n),
