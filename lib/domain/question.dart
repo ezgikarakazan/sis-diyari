@@ -96,6 +96,8 @@ class Castle {
     required this.unit,
     required this.templates,
     required this.riddle,
+    required this.before,
+    required this.after,
     this.villagers = 20,
   });
 
@@ -109,6 +111,10 @@ class Castle {
 
   /// The final riddle at the gate.
   final Question Function(Random random) riddle;
+
+  /// What Mürekkep says at camp before and after the castle is freed.
+  final String before;
+  final String after;
 
   /// How many villagers join the army when the castle is freed.
   final int villagers;

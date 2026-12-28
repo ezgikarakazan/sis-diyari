@@ -1,10 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
-import '../content/fraction_castle.dart';
+import '../content/castles.dart';
 import '../data/progress_store.dart';
 import '../domain/battle.dart';
 import '../domain/progress.dart';
+import '../domain/question.dart';
 import 'battle_screen.dart';
 import 'battlefield.dart';
 import 'game_widgets.dart';
@@ -41,7 +42,25 @@ class CampScreen extends StatefulWidget {
 
 class _CampScreenState extends State<CampScreen> {
   Progress get _progress => widget.store.value;
-  CastleProgress get _castle => _progress.castle(fractionCastle.id);
+  CastleProgress get _record => _progress.castle(_castle.id);
+  Castle get _castle => castles[_index];
+
+  /// The castle on show. Starts with the first one still under fog.
+  late int _index = _firstFoggy(0);
+
+  /// Looks from [start] onwards; stays there when every castle is free.
+  int _firstFoggy(int start) {
+    for (var i = 0; i < castles.length; i++) {
+      final index = (start + i) % castles.length;
+      if (!_progress.castle(castles[index].id).freed) return index;
+    }
+    return start;
+  }
+
+  void _browse(int by) => setState(() {
+    GameAudio.instance.play(Sfx.tap);
+    _index = (_index + by) % castles.length;
+  });
 
   @override
   void initState() {
@@ -58,10 +77,10 @@ class _CampScreenState extends State<CampScreen> {
 
   Future<void> _march() async {
     final battle = Battle(
-      castle: fractionCastle,
+      castle: _castle,
       gold: _progress.gold,
       army: _progress.army,
-      securedRegions: _castle.securedRegions,
+      securedRegions: _record.securedRegions,
     );
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -74,7 +93,10 @@ class _CampScreenState extends State<CampScreen> {
     );
     if (!mounted) return;
     GameAudio.instance.music(Music.camp);
-    setState(() {});
+    setState(() {
+      // A victory leads on to the next foggy castle.
+      if (battle.phase == BattlePhase.won) _index = _firstFoggy(_index);
+    });
   }
 
   Future<void> _restart() async {
@@ -118,7 +140,7 @@ class _CampScreenState extends State<CampScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final freed = _castle.freed;
+    final freed = _record.freed;
     return Scaffold(
       backgroundColor: Palette.deep,
       body: Stack(
@@ -213,36 +235,39 @@ class _CampScreenState extends State<CampScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CrowSays(
-            freed
-                ? 'Köprü kurtuldu Komutanım! Köylüler sizi hatırlıyor. Ben '
-                      'de… sanırım.'
-                : 'Köprüde nöbetçiler var Komutanım. Sayacaktım da… sayıları '
-                      'unuttum.',
-          ),
-          const SizedBox(height: 10),
+          CrowSays(freed ? _castle.after : _castle.before),
+          const SizedBox(height: 8),
           Row(
             children: [
+              _arrow(Icons.chevron_left_rounded, 'Önceki kale', -1),
               Expanded(
-                child: Text(
-                  fractionCastle.name,
-                  style: const TextStyle(
-                    fontSize: 25,
-                    height: 1.15,
-                    fontWeight: FontWeight.w800,
-                  ),
+                child: Column(
+                  children: [
+                    Text(
+                      _castle.name,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        height: 1.15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '${_castle.region}\n${_castle.unit}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 14, height: 1.25),
+                    ),
+                    if (freed) Stars(count: _record.bestStars, size: 24),
+                  ],
                 ),
               ),
-              if (freed) Stars(count: _castle.bestStars, size: 28),
+              _arrow(Icons.chevron_right_rounded, 'Sonraki kale', 1),
             ],
-          ),
-          Text(
-            '${fractionCastle.region}, ${fractionCastle.unit}',
-            style: const TextStyle(fontSize: 15),
           ),
           const SizedBox(height: 8),
           Text(
             'Ordu: ${_progress.army} asker    Altın: ${_progress.gold}',
+            textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
@@ -264,6 +289,14 @@ class _CampScreenState extends State<CampScreen> {
         ],
       ),
     ),
+  );
+
+  Widget _arrow(IconData icon, String tooltip, int by) => IconButton(
+    tooltip: tooltip,
+    iconSize: 34,
+    color: Palette.lamp,
+    onPressed: () => _browse(by),
+    icon: Icon(icon),
   );
 
   Widget _link(String text, VoidCallback onTap) => TextButton(

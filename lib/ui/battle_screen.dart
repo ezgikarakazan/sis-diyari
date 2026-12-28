@@ -101,8 +101,8 @@ class _BattleScreenState extends State<BattleScreen>
       _armyShown = _battle.army;
       final recruits = joined > 0 ? ' $joined köylü orduya katıldı!' : '';
       _news = _battle.atGate
-          ? 'Kale kapısına vardık!$recruits Kapıda bir kilit var, bir de '
-                'fısıltı…'
+          ? 'Kale kapısına vardık!$recruits Kapının ardından bir '
+                'fısıltı geliyor…'
           : '${gained.round()} bölge aydınlandı!$recruits Sıradaki neresi?';
     });
     if (still) {
@@ -128,7 +128,7 @@ class _BattleScreenState extends State<BattleScreen>
     GameAudio.instance.music(Music.map);
     _duel = false;
     _news = _battle.atGate
-        ? 'Kilit değişti. Yeni bilmeceyi dinleyelim!'
+        ? 'Kapı açılmadı. Yeni bir bilmece dinleyelim!'
         : 'Bu konu birazdan yeniden karşımıza çıkacak, o zaman hazırız!';
   });
 

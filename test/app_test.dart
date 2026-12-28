@@ -4,9 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sis_diyari/audio/game_audio.dart';
 import 'package:sis_diyari/content/fraction_castle.dart';
+import 'package:sis_diyari/content/word_castle.dart';
 import 'package:sis_diyari/data/progress_store.dart';
 import 'package:sis_diyari/domain/battle.dart';
 import 'package:sis_diyari/domain/progress.dart';
+import 'package:sis_diyari/domain/question.dart';
 import 'package:sis_diyari/main.dart';
 import 'package:sis_diyari/ui/battle_screen.dart';
 import 'package:sis_diyari/ui/theme.dart';
@@ -239,5 +241,60 @@ void main() {
     await tester.pumpWidget(SisDiyariApp(store: store));
     await tester.tap(find.byTooltip('Sesi kapat'));
     expect(store.value.muted, isTrue);
+  });
+
+  testWidgets('freeing a castle leads on to the next one', (tester) async {
+    stopMotion(tester);
+    final store = ProgressStore(
+      Progress(
+        storySeen: true,
+        castles: {
+          fractionCastle.id: const CastleProgress(
+            securedRegions: 9,
+            bestStars: 3,
+          ),
+        },
+      ),
+    );
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    expect(find.text(wordCastle.name), findsOneWidget);
+    await tester.tap(find.byTooltip('Önceki kale'));
+    await tester.pumpAndSettle();
+    expect(find.text(fractionCastle.name), findsOneWidget);
+  });
+
+  testWidgets('word questions fit a small screen with large text', (
+    tester,
+  ) async {
+    stopMotion(tester);
+    tester.view
+      ..physicalSize = const Size(568, 320)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    for (var seed = 0; seed < 12; seed++) {
+      final battle = Battle(castle: wordCastle, gold: 0, random: Random(seed));
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(seed),
+          theme: buildTheme(),
+          home: BattleScreen(battle: battle),
+        ),
+      );
+      final level = find.text(Difficulty.values[seed % 3].label);
+      await tester.ensureVisible(level);
+      await tester.tap(level);
+      await tester.pumpAndSettle();
+      final q = battle.question!;
+      final wrong = find.text(q.choices.firstWhere((c) => c != q.answer));
+      await tester.ensureVisible(wrong);
+      await tester.pumpAndSettle();
+      await tester.tap(wrong);
+      await tester.pumpAndSettle();
+      expect(battle.hintVisible, isTrue);
+      expect(tester.takeException(), isNull);
+    }
   });
 }

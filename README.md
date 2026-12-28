@@ -14,9 +14,14 @@ Turkish.
 
 ## What you can play today
 
-The game runs in landscape. A six-scene story opens it, followed by one maths
-castle: **Kesir Köprüsü** (Fraction Bridge), covering the unit "Sayılar ve
-Nicelikler 2".
+The game runs in landscape. A six-scene story opens it, followed by two castles
+that can be played in any order:
+
+- **Kesir Köprüsü** (Fraction Bridge), maths, unit "Sayılar ve Nicelikler 2"
+- **Oyun Meydanı** (Play Square), Turkish, unit "Oyun Dünyası": idioms, word
+  meanings, spelling and punctuation
+
+How a battle works:
 
 - Eight foggy regions lie between the camp and the castle. A battle starts with
   3 shields.
@@ -29,7 +34,8 @@ Nicelikler 2".
 - A missed topic returns three questions later with new numbers.
 - A battle starts in foggy night, gets lighter with every region, and ends in
   daylight.
-- At the castle gate, the answer to a riddle is dialled into a lock.
+- A riddle guards the castle gate. In the maths castle its answer is dialled into
+  a lock.
 
 Progress is saved after every answer. It stays on the device, holds no personal
 data and is never sent anywhere.
@@ -58,22 +64,14 @@ flutter test
 Questions are templates that produce new numbers every time, not fixed text.
 When you add a template, also add its solution to `solve` in
 `test/questions_test.dart`; the test checks 1000 samples for exactly one correct
-choice.
+choice. Word questions draw from lists instead, and tests check their choices.
 
 **All questions are drafts.** Set `teacherApproved: true` on a template once a
 teacher has approved it.
 
-## Left for the first release
+## What comes next
 
-- [x] Opening story, scenes that turn from night to day
-- [x] Step-by-step battle, shields, hints
-- [x] Music and sound effects
-- [x] Saving progress on the device
-- [ ] A landscape of its own for Kesir Köprüsü (the camp stands in for now)
-- [ ] A second maths castle
-- [ ] Two Turkish language castles
-- [ ] 2 unit abilities, 2 buildings
-- [ ] Teacher approval of the questions
+See the [roadmap](docs/ROADMAP.md).
 
 ## Licence
 
