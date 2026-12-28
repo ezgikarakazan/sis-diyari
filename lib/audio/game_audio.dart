@@ -15,6 +15,8 @@ enum Sfx {
   wheel('wheel', .7),
   unlock('unlock', .9),
   coins('coins', .5),
+  arrow('arrow', .8),
+  shield('shield', .8),
   darkness('darkness', .9),
   freed('freed', .9);
 

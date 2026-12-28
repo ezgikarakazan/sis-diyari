@@ -11,6 +11,7 @@ import 'theme.dart';
 /// between, the army is on the road and the next region's fog is lifting.
 class ConquestMap extends StatefulWidget {
   const ConquestMap({
+    required this.map,
     required this.position,
     this.targets = const {},
     this.onTarget,
@@ -19,6 +20,7 @@ class ConquestMap extends StatefulWidget {
     super.key,
   });
 
+  final MapData map;
   final double position;
 
   /// Selectable regions and the label on each.
@@ -66,9 +68,11 @@ class _ConquestMapState extends State<ConquestMap>
   double _freed(int region) =>
       (widget.position - region + 1).clamp(0, 1).toDouble();
 
-  Offset get _army => _onRoad(widget.position);
+  MapData get _data => widget.map;
 
-  static Offset _onRoad(double position) {
+  Offset get _army => _onRoad(_data.roads, widget.position);
+
+  static Offset _onRoad(List<List<Offset>> roads, double position) {
     final i = min(position.floor(), roads.length - 1);
     // The last road ends before the gate, so the army does not hide the castle.
     final reach = i == roads.length - 1 ? .5 : 1;
@@ -82,12 +86,12 @@ class _ConquestMapState extends State<ConquestMap>
     builder: (context, box) {
       final view = box.biggest;
       final open = view.width - widget.rightInset;
-      final w = max(open * 1.35, view.height * mapAspect * 1.12);
-      final h = w / mapAspect;
+      final w = max(open * 1.35, view.height * _data.aspect * 1.12);
+      final h = w / _data.aspect;
       // Keep both the army and the selectable regions in view.
       final seen = [
         _army,
-        for (final r in widget.targets.keys) regionCenters[r],
+        for (final r in widget.targets.keys) _data.centers[r],
       ];
       final focus = seen.reduce((a, b) => a + b) / seen.length.toDouble();
       final left = (open * .5 - focus.dx * w).clamp(open - w, 0.0);
@@ -154,22 +158,25 @@ class _ConquestMapState extends State<ConquestMap>
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Positioned.fill(child: _image('map')),
-        Positioned.fill(child: _image('sea_night', (1 - day) * .95)),
+        Positioned.fill(child: _image(_data.picture('map'))),
+        Positioned.fill(
+          child: _image(_data.picture('sea_night'), (1 - day) * .95),
+        ),
         for (var i = 1; i <= ConquestMap.gate; i++)
           if (_freed(i) < 1)
             Positioned.fromRect(
               rect: Rect.fromLTWH(
-                fogRects[i - 1].left * s.width,
-                fogRects[i - 1].top * s.height,
-                fogRects[i - 1].width * s.width,
-                fogRects[i - 1].height * s.height,
+                _data.fogRects[i - 1].left * s.width,
+                _data.fogRects[i - 1].top * s.height,
+                _data.fogRects[i - 1].width * s.width,
+                _data.fogRects[i - 1].height * s.height,
               ),
-              child: _image('fog_$i', 1 - _freed(i)),
+              child: _image(_data.picture('fog_$i'), 1 - _freed(i)),
             ),
         Positioned.fill(
           child: CustomPaint(
             painter: _BorderPainter(
+              borders: _data.borders,
               position: widget.position,
               targets: widget.targets.keys.toSet(),
               pulse: .5 + .5 * sin(turn * 28),
@@ -178,12 +185,12 @@ class _ConquestMapState extends State<ConquestMap>
         ),
         for (var i = 1; i < ConquestMap.gate; i++) ...[
           if (_freed(i) == 1 && i < widget.position)
-            _flag(regionCenters[i], s, turn + i),
+            _flag(_data.centers[i], s, turn + i),
           if (_freed(i) < 1)
             _sprite(
               'foggy',
               846 / 816,
-              regionCenters[i],
+              _data.centers[i],
               s,
               .10 * (1 + _freed(i) * .5),
               opacity: 1 - _freed(i),
@@ -195,7 +202,7 @@ class _ConquestMapState extends State<ConquestMap>
           _sprite(
             'keeper',
             794 / 926,
-            const Offset(.925, .47),
+            _data.centers.last + const Offset(.09, .005),
             s,
             .19,
             opacity: 1 - _freed(ConquestMap.gate),
@@ -208,6 +215,7 @@ class _ConquestMapState extends State<ConquestMap>
           child: IgnorePointer(
             child: CustomPaint(
               painter: _TroopPainter(
+                roads: _data.roads,
                 count: min(widget.army, 60),
                 position: widget.position,
                 moving: moving,
@@ -285,7 +293,7 @@ class _ConquestMapState extends State<ConquestMap>
   }
 
   Widget _target(int region, String label, Size s, double turn) {
-    final at = regionCenters[region];
+    final at = _data.centers[region];
     const size = 64.0;
     final dy = region == ConquestMap.gate ? 0.0 : .008 * s.height;
     return Positioned(
@@ -329,11 +337,13 @@ class _ConquestMapState extends State<ConquestMap>
 
 class _BorderPainter extends CustomPainter {
   _BorderPainter({
+    required this.borders,
     required this.position,
     required this.targets,
     required this.pulse,
   });
 
+  final List<List<Offset>> borders;
   final double position;
   final Set<int> targets;
   final double pulse;
@@ -343,11 +353,11 @@ class _BorderPainter extends CustomPainter {
     final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round;
-    for (var i = 0; i < regionBorders.length; i++) {
+    for (var i = 0; i < borders.length; i++) {
       final freed = i == 0 ? 1.0 : (position - i + 1).clamp(0.0, 1.0);
       final path = Path()
         ..addPolygon([
-          for (final p in regionBorders[i])
+          for (final p in borders[i])
             Offset(p.dx * size.width, p.dy * size.height),
         ], true);
       // A region flashes briefly while its fog lifts.
@@ -480,6 +490,7 @@ class _FlagPainter extends CustomPainter {
 /// The little army that follows the commander on the map.
 class _TroopPainter extends CustomPainter {
   _TroopPainter({
+    required this.roads,
     required this.count,
     required this.position,
     required this.moving,
@@ -487,6 +498,7 @@ class _TroopPainter extends CustomPainter {
     required this.light,
   });
 
+  final List<List<Offset>> roads;
   final int count;
   final double position;
   final bool moving;
@@ -500,7 +512,7 @@ class _TroopPainter extends CustomPainter {
       for (var i = 0; i < count; i++)
         () {
           final lag = .10 + (i / 60) * .75;
-          final on = _ConquestMapState._onRoad(max(0, position - lag));
+          final on = _ConquestMapState._onRoad(roads, max(0, position - lag));
           final angle = i * 2.39996;
           final wide = .010 + .030 * sqrt((i % 12) / 12);
           return (

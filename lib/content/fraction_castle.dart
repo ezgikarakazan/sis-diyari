@@ -1,14 +1,18 @@
 import 'dart:math';
 
 import '../domain/question.dart';
+import 'pickers.dart';
 
 /// The first castle of Sayıtaş Dağları. Every question is a draft waiting for
 /// teacher approval.
 final fractionCastle = Castle(
   id: 'math5-fraction-bridge',
+  map: 'fraction',
   name: 'Kesir Köprüsü',
   region: 'Sayıtaş Dağları',
   unit: 'Sayılar ve Nicelikler 2',
+  before: 'Köprüde nöbetçiler var Komutanım. Sayacaktım da… sayıları unuttum.',
+  after: 'Köprü kurtuldu Komutanım! Köylüler sizi hatırlıyor. Ben de… sanırım.',
   templates: const [
     QuestionTemplate(
       id: 'amount-easy',
@@ -47,6 +51,18 @@ final fractionCastle = Castle(
       build: _banner,
     ),
     QuestionTemplate(
+      id: 'equivalent-match',
+      topic: 'Kesri tanıma ve denk kesirler',
+      difficulty: Difficulty.medium,
+      build: _matchEquivalents,
+    ),
+    QuestionTemplate(
+      id: 'equivalent-order',
+      topic: 'Kesri tanıma ve denk kesirler',
+      difficulty: Difficulty.hard,
+      build: _orderFractions,
+    ),
+    QuestionTemplate(
       id: 'sum-easy',
       topic: 'Kesirlerle toplama ve çıkarma',
       difficulty: Difficulty.easy,
@@ -71,10 +87,10 @@ final fractionCastle = Castle(
 // ---- Fraction of an amount ----
 
 Question _unitFractionOfAmount(Random r) {
-  final b = _pick(r, [2, 3, 4, 5, 6]);
-  final part = _between(r, 3, 9);
+  final b = pick(r, [2, 3, 4, 5, 6]);
+  final part = between(r, 3, 9);
   final total = b * part;
-  return _numeric(
+  return numberQuestion(
     r,
     scene:
         'Okçuların $total oku var. Okların ${_frac(1, b)} kadarı yağmurda '
@@ -89,11 +105,11 @@ Question _unitFractionOfAmount(Random r) {
 }
 
 Question _awakeGuards(Random r) {
-  final (a, b) = _pick(r, [(3, 8), (5, 8), (2, 5), (3, 5), (3, 4), (2, 3)]);
-  final part = _between(r, 3, 6);
+  final (a, b) = pick(r, [(3, 8), (5, 8), (2, 5), (3, 5), (3, 4), (2, 3)]);
+  final part = between(r, 3, 6);
   final total = b * part;
   final asleep = a * part;
-  return _numeric(
+  return numberQuestion(
     r,
     scene: 'Köprüde $total nöbetçi var. ${_fracOf(a, b)} uyuyor.',
     prompt: 'Kaç nöbetçi uyanık?',
@@ -108,19 +124,19 @@ Question _awakeGuards(Random r) {
 }
 
 Question _breadLeft(Random r) {
-  final b = _pick(r, [3, 4, 5]);
-  final c = _pick(r, [2, 3, 4]);
+  final b = pick(r, [3, 4, 5]);
+  final c = pick(r, [2, 3, 4]);
   // Both the first share and the share of the rest must be whole numbers.
   final options = [
     for (var n = 20; n <= 60; n++)
       if (n % b == 0 && (n - n ~/ b) % c == 0) n,
   ];
-  final total = _pick(r, options);
+  final total = pick(r, options);
   final morning = total ~/ b;
   final rest = total - morning;
   final noon = rest ~/ c;
   final left = rest - noon;
-  return _numeric(
+  return numberQuestion(
     r,
     scene:
         'Kampta $total ekmek var. ${_fracOf(1, b)} sabah, kalanın '
@@ -139,8 +155,8 @@ Question _breadLeft(Random r) {
 // ---- Reading fractions and equivalent fractions ----
 
 Question _denominator(Random r) {
-  final (a, b) = _pick(r, [(3, 4), (2, 5), (5, 6), (3, 8), (4, 7), (5, 9)]);
-  return _numeric(
+  final (a, b) = pick(r, [(3, 4), (2, 5), (5, 6), (3, 8), (4, 7), (5, 9)]);
+  return numberQuestion(
     r,
     scene: 'Kapının üstüne ${_frac(a, b)} kazınmış.',
     prompt: 'Bu kesrin paydası kaçtır?',
@@ -153,9 +169,9 @@ Question _denominator(Random r) {
 }
 
 Question _equivalent(Random r) {
-  final (a, b) = _pick(r, [(1, 2), (2, 3), (3, 4), (2, 5), (3, 5), (5, 6)]);
-  final k = _between(r, 2, 5);
-  return _numeric(
+  final (a, b) = pick(r, [(1, 2), (2, 3), (3, 4), (2, 5), (3, 5), (5, 6)]);
+  final k = between(r, 2, 5);
+  return numberQuestion(
     r,
     scene:
         'Köprünün iki kilidi aynı kesri bekliyor. Birinde ${_frac(a, b)}, '
@@ -172,13 +188,13 @@ Question _equivalent(Random r) {
 }
 
 Question _banner(Random r) {
-  final (a, b) = _pick(r, [(1, 2), (2, 3), (3, 4), (2, 5), (3, 5)]);
-  final k = _between(r, 4, 6);
+  final (a, b) = pick(r, [(1, 2), (2, 3), (3, 4), (2, 5), (3, 5)]);
+  final k = between(r, 4, 6);
   final total = b * k;
   final painted = a * k;
-  final extra = _between(r, 2, 3);
+  final extra = between(r, 2, 3);
   final left = total - painted - extra;
-  return _numeric(
+  return numberQuestion(
     r,
     scene:
         'Sancak $total eş kareden oluşuyor. ${_fracOf(a, b)} boyandı, '
@@ -198,9 +214,9 @@ Question _banner(Random r) {
 // ---- Adding and subtracting fractions ----
 
 Question _sameDenominatorSum(Random r) {
-  final n = _pick(r, [5, 7, 8, 9]);
-  final a = _between(r, 1, n - 3);
-  final b = _between(r, 1, n - 1 - a);
+  final n = pick(r, [5, 7, 8, 9]);
+  final a = between(r, 1, n - 3);
+  final b = between(r, 1, n - 1 - a);
   return _fractional(
     r,
     scene:
@@ -216,7 +232,7 @@ Question _sameDenominatorSum(Random r) {
 }
 
 Question _relatedDenominatorSum(Random r) {
-  final (a, b, c, k) = _pick(r, [
+  final (a, b, c, k) = pick(r, [
     (1, 4, 3, 2),
     (1, 2, 1, 3),
     (1, 3, 1, 3),
@@ -243,7 +259,7 @@ Question _relatedDenominatorSum(Random r) {
 }
 
 Question _roadLeft(Random r) {
-  final (a, b, c, k) = _pick(r, [
+  final (a, b, c, k) = pick(r, [
     (1, 4, 3, 2),
     (1, 2, 1, 3),
     (1, 3, 2, 3),
@@ -270,11 +286,70 @@ Question _roadLeft(Random r) {
   );
 }
 
+// ---- Arranging fractions ----
+
+Question _matchEquivalents(Random r) {
+  final bases = ([(1, 2), (1, 3), (2, 3), (1, 4), (3, 4), (2, 5), (3, 5)]
+    ..shuffle(r));
+  final pairs = {
+    for (final (a, b) in bases.take(3))
+      _frac(a, b): () {
+        final k = between(r, 2, 4);
+        return _frac(a * k, b * k);
+      }(),
+  };
+  return Question.arrange(
+    scene: 'Üç kilidin her biri kendisine denk olan kesri bekliyor.',
+    prompt: 'Denk kesirleri eşleştir.',
+    pairs: pairs,
+    shuffled: pairs.values.toList()..shuffle(r),
+    hint: 'Payı ve paydayı aynı sayıya böl. Hangi kesre ulaşıyorsun?',
+    solution: 'Pay ve payda aynı sayıyla çarpılınca kesrin değeri değişmez.',
+  );
+}
+
+Question _orderFractions(Random r) {
+  final sameDenominator = r.nextBool();
+  final fractions = sameDenominator
+      ? () {
+          final n = pick(r, [7, 9, 10, 11]);
+          final tops = ([for (var i = 1; i < n; i++) i]..shuffle(r)).take(4);
+          return [for (final a in tops.toList()..sort()) _frac(a, n)];
+        }()
+      : [
+          for (final b in ([
+            2,
+            3,
+            4,
+            5,
+            6,
+            8,
+            10,
+          ]..shuffle(r)).take(4).toList()..sort((x, y) => y - x))
+            _frac(1, b),
+        ];
+  return Question.arrange(
+    scene: 'Merdivenin taşları karışmış. En küçük kesir en altta olmalı.',
+    prompt: 'Küçükten büyüğe sırala.',
+    pairs: {
+      for (final (i, fraction) in fractions.indexed) '${i + 1}': fraction,
+    },
+    shuffled: [...fractions]..shuffle(r),
+    hint: sameDenominator
+        ? 'Paydalar eşit. Payı küçük olan kesir küçüktür.'
+        : 'Bir ekmeği 2 kişi mi paylaşsa pay büyük olur, 10 kişi mi?',
+    solution: sameDenominator
+        ? 'Paydalar eşitken payı büyük olan kesir daha büyüktür.'
+        : 'Paylar eşitken paydası büyük olan kesir daha küçüktür.',
+    effort: sameDenominator ? 0 : 1,
+  );
+}
+
 // ---- Gate riddle ----
 
 Question _digitRiddle(Random r) {
-  final ones = _between(r, 1, 4);
-  final gap = _between(r, 2, 4);
+  final ones = between(r, 1, 4);
+  final gap = between(r, 2, 4);
   final tens = ones + gap;
   final sum = tens + ones;
   final answer = tens * 10 + ones;
@@ -283,7 +358,7 @@ Question _digitRiddle(Random r) {
       if (sum - t >= 0 && sum - t <= 9 && t != tens && t != ones)
         t * 10 + sum - t,
   ]..shuffle(r);
-  return _numeric(
+  return numberQuestion(
     r,
     scene:
         'Unutturan fısıldıyor: “İki basamaklı bir sayıyım. '
@@ -304,10 +379,6 @@ Question _digitRiddle(Random r) {
 
 // ---- Helpers ----
 
-T _pick<T>(Random r, List<T> items) => items[r.nextInt(items.length)];
-
-int _between(Random r, int low, int high) => low + r.nextInt(high - low + 1);
-
 String _frac(int a, int b) => '$a/$b';
 
 /// Such as "3/8’i" or "1/3’ü". The suffix follows how the denominator is read.
@@ -318,35 +389,6 @@ String _fracOf(int a, int b) {
   };
   const tens = {1: 'u', 2: 'si', 3: 'u', 4: 'ı', 5: 'si'};
   return '$a/$b’${b % 10 == 0 ? tens[b ~/ 10] : units[b % 10]}';
-}
-
-Question _numeric(
-  Random r, {
-  required String scene,
-  required String prompt,
-  required int answer,
-  required List<int> traps,
-  required String hint,
-  required String solution,
-  HintBar? hintBar,
-  bool lock = false,
-}) {
-  final values = <int>{answer};
-  // Traps are common mistakes; nearby numbers fill in when there are too few.
-  for (final v in [...traps, for (var d = 1; d < 9; d++) answer + d]) {
-    if (values.length == 4) break;
-    if (v > 0) values.add(v);
-  }
-  return Question(
-    scene: scene,
-    prompt: prompt,
-    answer: '$answer',
-    choices: [for (final v in values) '$v']..shuffle(r),
-    hint: hint,
-    solution: solution,
-    hintBar: hintBar,
-    lock: lock,
-  );
 }
 
 Question _fractional(
@@ -375,5 +417,6 @@ Question _fractional(
     hint: hint,
     solution: solution,
     hintBar: hintBar,
+    effort: answer.$2,
   );
 }

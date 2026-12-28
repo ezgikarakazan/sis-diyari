@@ -1,28 +1,68 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
-import '../content/fraction_castle.dart';
+import '../content/castles.dart';
+import '../data/progress_store.dart';
 import '../domain/battle.dart';
+import '../domain/progress.dart';
+import '../domain/question.dart';
 import 'battle_screen.dart';
 import 'battlefield.dart';
 import 'game_widgets.dart';
+import 'land_map_screen.dart';
 import 'story_screen.dart';
 import 'theme.dart';
+import 'town_screen.dart';
 import 'world.dart';
 
-/// The last camp. Progress only lives in memory for now.
+/// The story of a new game, followed by the camp.
+class OpeningStory extends StatelessWidget {
+  const OpeningStory({required this.store, super.key});
+
+  final ProgressStore store;
+
+  @override
+  Widget build(BuildContext context) => StoryScreen(
+    onDone: () {
+      store.update((now) => now.copyWith(storySeen: true));
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => CampScreen(store: store)),
+      );
+    },
+  );
+}
+
+/// The last camp, where the army gathers between battles.
 class CampScreen extends StatefulWidget {
-  const CampScreen({super.key});
+  const CampScreen({required this.store, super.key});
+
+  final ProgressStore store;
 
   @override
   State<CampScreen> createState() => _CampScreenState();
 }
 
 class _CampScreenState extends State<CampScreen> {
-  int _gold = 0;
-  int _army = BattleRules.startingArmy;
-  int _secured = 0;
-  int _bestStars = 0;
+  Progress get _progress => widget.store.value;
+  CastleProgress get _record => _progress.castle(_castle.id);
+  Castle get _castle => castles[_index];
+
+  /// The castle on show. Starts with the first one still under fog.
+  late int _index = _firstFoggy(0);
+
+  /// Looks from [start] onwards; stays there when every castle is free.
+  int _firstFoggy(int start) {
+    for (var i = 0; i < castles.length; i++) {
+      final index = (start + i) % castles.length;
+      if (!_progress.castle(castles[index].id).freed) return index;
+    }
+    return start;
+  }
+
+  void _browse(int by) => setState(() {
+    GameAudio.instance.play(Sfx.tap);
+    _index = (_index + by) % castles.length;
+  });
 
   @override
   void initState() {
@@ -30,27 +70,109 @@ class _CampScreenState extends State<CampScreen> {
     GameAudio.instance.music(Music.camp);
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Returning players skip the story, so its pictures are loaded here too.
+    precacheWorld(context);
+  }
+
   Future<void> _march() async {
-    final battle = Battle(
-      castle: fractionCastle,
-      gold: _gold,
-      army: _army,
-      securedRegions: _secured,
-    );
+    final battle = _progress.startBattle(_castle, widget.store.today());
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => BattleScreen(battle: battle)),
+      MaterialPageRoute(
+        builder: (_) => BattleScreen(
+          battle: battle,
+          // Saved after every answer, so closing the app loses nothing.
+          onChanged: (result) => widget.store.update(
+            (now) => now.afterAnswer(battle, result, widget.store.today()),
+          ),
+        ),
+      ),
     );
     if (!mounted) return;
     GameAudio.instance.music(Music.camp);
     setState(() {
-      _gold = battle.gold;
-      _army = battle.army;
-      _secured = battle.securedRegions;
-      if (battle.stars > _bestStars) _bestStars = battle.stars;
+      // A victory leads on to the next foggy castle.
+      if (battle.phase == BattlePhase.won) _index = _firstFoggy(_index);
     });
+    _endChapter();
   }
 
-  void _replayStory() => Navigator.of(context).push<void>(
+  bool get _allFreed => castles.every((c) => _progress.castle(c.id).freed);
+
+  /// Plays once, after the last castle.
+  void _endChapter() {
+    if (!_allFreed || _progress.endingSeen) return;
+    widget.store.update((now) => now.copyWith(endingSeen: true));
+    _playEnding();
+  }
+
+  Future<void> _playEnding() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (context) => StoryScreen.ending(
+          army: _progress.army,
+          onDone: () => Navigator.of(context).pop(),
+        ),
+      ),
+    );
+    if (mounted) GameAudio.instance.music(Music.camp);
+  }
+
+  Future<void> _openLand() async {
+    final index = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        builder: (_) => LandMapScreen(progress: _progress, selected: _index),
+      ),
+    );
+    if (index == null || !mounted) return;
+    setState(() => _index = index);
+    await _march();
+  }
+
+  Future<void> _openTown() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => TownScreen(store: widget.store)),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _restart() async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: Palette.night,
+        title: const Text('Baştan başlayalım mı?'),
+        content: const Text(
+          'Ordun, altınların ve yıldızların silinir. Bu geri alınamaz.',
+          style: TextStyle(fontSize: 17),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Sil ve baştan başla'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            style: FilledButton.styleFrom(minimumSize: const Size(110, 48)),
+            child: const Text('Vazgeç'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    widget.store.update((now) => now.restarted());
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => OpeningStory(store: widget.store),
+      ),
+    );
+  }
+
+  void _replayStory() => _allFreed ? _playEnding() : _replayOpening();
+
+  void _replayOpening() => Navigator.of(context).push<void>(
     MaterialPageRoute(
       builder: (context) =>
           StoryScreen(onDone: () => Navigator.of(context).pop()),
@@ -59,7 +181,7 @@ class _CampScreenState extends State<CampScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final freed = _bestStars > 0;
+    final freed = _record.freed;
     return Scaffold(
       backgroundColor: Palette.deep,
       body: Stack(
@@ -71,7 +193,10 @@ class _CampScreenState extends State<CampScreen> {
             child: Row(
               children: [
                 Expanded(
-                  child: Align(alignment: Alignment.topLeft, child: _title()),
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: SingleChildScrollView(child: _title()),
+                  ),
                 ),
                 SizedBox(width: 330, child: Center(child: _panel(freed))),
               ],
@@ -94,7 +219,7 @@ class _CampScreenState extends State<CampScreen> {
         lantern: freed ? 1 : 0,
         crowd: (seconds) => BattlefieldPainter(
           seconds: seconds,
-          army: _army,
+          army: _progress.army,
           foggies: 0,
           light: light,
           ground: .68,
@@ -116,11 +241,11 @@ class _CampScreenState extends State<CampScreen> {
     },
   );
 
-  Widget _title() => const Column(
+  Widget _title() => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
+      const Text(
         'Sis Diyarı',
         style: TextStyle(
           fontSize: 50,
@@ -130,7 +255,7 @@ class _CampScreenState extends State<CampScreen> {
           shadows: _shadow,
         ),
       ),
-      Text(
+      const Text(
         '5. Diyar, Son Kamp',
         style: TextStyle(
           fontSize: 19,
@@ -138,9 +263,54 @@ class _CampScreenState extends State<CampScreen> {
           shadows: _shadow,
         ),
       ),
-      SizedBox(height: 6),
-      SoundButton(),
+      const SizedBox(height: 8),
+      _place(Icons.map_rounded, 'Diyar haritası', _openLand),
+      const SizedBox(height: 6),
+      _place(Icons.location_city_rounded, 'Şehir', _openTown, news: _townNews),
+      const SizedBox(height: 6),
+      const SoundButton(),
     ],
+  );
+
+  /// Something to do in the town: a building to build or a page to clear.
+  bool get _townNews =>
+      Building.values.any(_progress.canBuild) ||
+      _progress.buildings.contains(Building.library) &&
+          _progress.pages.any((page) => page.due <= widget.store.today());
+
+  Widget _place(
+    IconData icon,
+    String text,
+    VoidCallback onTap, {
+    bool news = false,
+  }) => SizedBox(
+    width: 178,
+    child: Badge(
+      isLabelVisible: news,
+      smallSize: 15,
+      backgroundColor: Palette.brick,
+      child: GameButton(
+        onTap: onTap,
+        color: const Color(0xFF2F7F86),
+        ink: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          children: [
+            Icon(icon, size: 24),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 
   static const _shadow = [
@@ -154,36 +324,39 @@ class _CampScreenState extends State<CampScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CrowSays(
-            freed
-                ? 'Köprü kurtuldu Komutanım! Köylüler sizi hatırlıyor. Ben '
-                      'de… sanırım.'
-                : 'Köprüde nöbetçiler var Komutanım. Sayacaktım da… sayıları '
-                      'unuttum.',
-          ),
-          const SizedBox(height: 10),
+          CrowSays(freed ? _castle.after : _castle.before),
+          const SizedBox(height: 8),
           Row(
             children: [
+              _arrow(Icons.chevron_left_rounded, 'Önceki kale', -1),
               Expanded(
-                child: Text(
-                  fractionCastle.name,
-                  style: const TextStyle(
-                    fontSize: 25,
-                    height: 1.15,
-                    fontWeight: FontWeight.w800,
-                  ),
+                child: Column(
+                  children: [
+                    Text(
+                      _castle.name,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 24,
+                        height: 1.15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      '${_castle.region}\n${_castle.unit}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 14, height: 1.25),
+                    ),
+                    if (freed) Stars(count: _record.bestStars, size: 24),
+                  ],
                 ),
               ),
-              if (freed) Stars(count: _bestStars, size: 28),
+              _arrow(Icons.chevron_right_rounded, 'Sonraki kale', 1),
             ],
-          ),
-          Text(
-            '${fractionCastle.region}, ${fractionCastle.unit}',
-            style: const TextStyle(fontSize: 15),
           ),
           const SizedBox(height: 8),
           Text(
-            'Ordu: $_army asker    Altın: $_gold',
+            'Ordu: ${_progress.army} asker    Altın: ${_progress.gold}',
+            textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
@@ -195,16 +368,29 @@ class _CampScreenState extends State<CampScreen> {
             freed ? 'Yeniden savaş' : 'Haritayı aç',
             onTap: _march,
           ),
-          TextButton(
-            onPressed: _replayStory,
-            style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-            child: const Text(
-              'Hikâyeyi yeniden izle',
-              style: TextStyle(fontSize: 16),
-            ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              _link('Hikâyeyi izle', _replayStory),
+              _link('Baştan başla', _restart),
+            ],
           ),
         ],
       ),
     ),
+  );
+
+  Widget _arrow(IconData icon, String tooltip, int by) => IconButton(
+    tooltip: tooltip,
+    iconSize: 34,
+    color: Palette.lamp,
+    onPressed: () => _browse(by),
+    icon: Icon(icon),
+  );
+
+  Widget _link(String text, VoidCallback onTap) => TextButton(
+    onPressed: onTap,
+    style: TextButton.styleFrom(minimumSize: const Size(120, 48)),
+    child: Text(text, style: const TextStyle(fontSize: 16)),
   );
 }

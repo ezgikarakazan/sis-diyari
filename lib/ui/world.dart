@@ -74,15 +74,7 @@ class WorldFrame {
 
 Future<void> precacheWorld(BuildContext context) => Future.wait([
   for (final sheet in SpriteSheet.values) sheet.load(),
-  for (final name in [
-    'camp_night',
-    'camp_dawn',
-    'camp_day',
-    'fog',
-    'map',
-    'sea_night',
-    for (var i = 1; i <= 9; i++) 'fog_$i',
-  ])
+  for (final name in ['camp_night', 'camp_dawn', 'camp_day', 'fog'])
     precacheImage(AssetImage('assets/images/$name.webp'), context),
   for (final a in Actor.values) precacheImage(AssetImage(a.asset), context),
 ]);

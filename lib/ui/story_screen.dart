@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
+import '../domain/battle.dart';
 import 'battlefield.dart';
 import 'game_widgets.dart';
 import 'theme.dart';
@@ -53,7 +54,7 @@ class _Beat {
   }
 }
 
-const _beats = [
+const _opening = [
   _Beat(
     'Bir zamanlar ülkenin her bölgesini büyük bir kandil aydınlatırdı.',
     light: .5,
@@ -110,9 +111,77 @@ const _beats = [
   ),
 ];
 
-/// The story that opens the game. The player sets the pace.
+const _ending = [
+  _Beat(
+    'Dört kalenin kandilleri birer birer yandı. Sis geri çekildi.',
+    light: .55,
+    fog: .3,
+    camera: .8,
+    lantern: 1,
+    sound: Sfx.freed,
+  ),
+  _Beat(
+    'Yapma Komutan! Ben sadece… kendi adımı arıyordum. Unutan ilk kişi '
+    'bendim.',
+    speaker: 'Unutturan',
+    light: .6,
+    fog: .35,
+    camera: .3,
+    keeper: 1,
+  ),
+  _Beat(
+    'Öyleyse birlikte ararız. Unutmak ayıp değil. Yeniden öğreniriz!',
+    speaker: 'Mürekkep',
+    light: .8,
+    fog: .1,
+    camera: .45,
+    crow: 1,
+    commander: 1,
+  ),
+  _Beat(
+    'Köprü ustası ölçtü, haberci mektubunu okudu. Herkes yanınızda, '
+    'Komutanım!',
+    speaker: 'Mürekkep',
+    light: 1,
+    fog: 0,
+    camera: .3,
+    lantern: 1,
+    crow: 1,
+    commander: 1,
+    army: 1,
+    sound: Sfx.victory,
+  ),
+  _Beat(
+    'Ama ufukta hâlâ sis var. Işıkgöl, Kervanyolu ve Uzak Liman bizi '
+    'bekliyor. Biraz dinlenin, sonra yola çıkarız!',
+    speaker: 'Mürekkep',
+    light: 1,
+    fog: 0,
+    camera: .7,
+    lantern: 1,
+    crow: 1,
+    commander: 1,
+    army: 1,
+  ),
+];
+
+/// A story told in pictures. The player sets the pace.
 class StoryScreen extends StatefulWidget {
-  const StoryScreen({required this.onDone, super.key});
+  /// The story that opens the game.
+  const StoryScreen({required this.onDone, super.key})
+    : _beats = _opening,
+      _lastLabel = 'Yola çık!',
+      _soldiers = BattleRules.startingArmy;
+
+  /// The end of the first chapter, once every castle is free.
+  const StoryScreen.ending({required this.onDone, required int army, super.key})
+    : _beats = _ending,
+      _lastLabel = 'Kampa dön',
+      _soldiers = army;
+
+  final List<_Beat> _beats;
+  final String _lastLabel;
+  final int _soldiers;
 
   final VoidCallback onDone;
 
@@ -127,8 +196,9 @@ class _StoryScreenState extends State<StoryScreen>
     duration: const Duration(milliseconds: 2200),
     value: 1,
   );
+  List<_Beat> get _beats => widget._beats;
   var _index = 0;
-  _Beat _from = _beats.first;
+  late _Beat _from = _beats.first;
 
   bool get _last => _index == _beats.length - 1;
 
@@ -277,7 +347,10 @@ class _StoryScreenState extends State<StoryScreen>
         const SizedBox(width: 20),
         ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 190),
-          child: GameButton.text(_last ? 'Yola çık!' : 'Devam', onTap: _next),
+          child: GameButton.text(
+            _last ? widget._lastLabel : 'Devam',
+            onTap: _next,
+          ),
         ),
       ],
     ),
@@ -296,7 +369,7 @@ class _StoryScreenState extends State<StoryScreen>
           ? null
           : (seconds) => BattlefieldPainter(
               seconds: seconds,
-              army: 10,
+              army: widget._soldiers,
               foggies: 0,
               light: b.light,
               enter: b.army,

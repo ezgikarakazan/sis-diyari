@@ -8,14 +8,18 @@ import '../domain/question.dart';
 import 'conquest_map.dart';
 import 'duel_view.dart';
 import 'game_widgets.dart';
+import 'maps/maps.dart';
 import 'theme.dart';
 
 /// The whole battle: pick a target on the map, answer in the duel, then
 /// return to the map to free the regions that were won.
 class BattleScreen extends StatefulWidget {
-  const BattleScreen({required this.battle, super.key});
+  const BattleScreen({required this.battle, this.onChanged, super.key});
 
   final Battle battle;
+
+  /// Called after every answer.
+  final ValueChanged<AnswerResult>? onChanged;
 
   @override
   State<BattleScreen> createState() => _BattleScreenState();
@@ -62,6 +66,12 @@ class _BattleScreenState extends State<BattleScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    castleMaps[_battle.castle.map]!.precache(context);
+  }
+
+  @override
   void dispose() {
     _march.dispose();
     _party.dispose();
@@ -97,9 +107,13 @@ class _BattleScreenState extends State<BattleScreen>
       _to = target;
       _armyShown = _battle.army;
       final recruits = joined > 0 ? ' $joined köylü orduya katıldı!' : '';
-      _news = _battle.atGate
-          ? 'Kale kapısına vardık!$recruits Kapıda bir kilit var, bir de '
-                'fısıltı…'
+      final learned = _battle.learnedTopic;
+      _news = learned != null
+          ? 'Bu konuyu artık biliyorsun: $learned. Kaybettiğin altınlar geri '
+                'geldi!'
+          : _battle.atGate
+          ? 'Kale kapısına vardık!$recruits Kapının ardından bir '
+                'fısıltı geliyor…'
           : '${gained.round()} bölge aydınlandı!$recruits Sıradaki neresi?';
     });
     if (still) {
@@ -125,7 +139,7 @@ class _BattleScreenState extends State<BattleScreen>
     GameAudio.instance.music(Music.map);
     _duel = false;
     _news = _battle.atGate
-        ? 'Kilit değişti. Yeni bilmeceyi dinleyelim!'
+        ? 'Kapı açılmadı. Yeni bir bilmece dinleyelim!'
         : 'Bu konu birazdan yeniden karşımıza çıkacak, o zaman hazırız!';
   });
 
@@ -152,6 +166,7 @@ class _BattleScreenState extends State<BattleScreen>
               ? DuelView(
                   key: ObjectKey(_battle.question),
                   battle: _battle,
+                  onAnswered: widget.onChanged,
                   onWon: _celebrate,
                   onContinue: _afterSolution,
                 )
@@ -187,6 +202,7 @@ class _BattleScreenState extends State<BattleScreen>
           AnimatedBuilder(
             animation: _march,
             builder: (_, _) => ConquestMap(
+              map: castleMaps[_battle.castle.map]!,
               position: _position,
               army: _armyShown,
               rightInset: _panelWidth,
@@ -386,7 +402,11 @@ class _TopBar extends StatelessWidget {
             label: '${battle.shields} kalkan',
             child: Row(
               children: [
-                for (var i = 0; i < BattleRules.startingShields; i++)
+                for (
+                  var i = 0;
+                  i < max(BattleRules.startingShields, battle.shields);
+                  i++
+                )
                   AnimatedScale(
                     duration: pace(context, 500),
                     curve: Curves.easeOutBack,
