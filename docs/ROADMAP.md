@@ -60,6 +60,8 @@ an item in the same pull request that finishes it.
 16. [x] A village with a canteen and a mill, a field to sow, water and pick, jobs
     for gold, and a plane that brings seeds
 17. [x] Regions on the land map open beds and buildings in the village
+18. [x] Fixes from the last full playthrough: the extra shield shows at once,
+    and two maths texts have the right Turkish endings
 
 ## To do
 

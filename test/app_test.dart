@@ -469,6 +469,8 @@ void main() {
         .widget<BattleScreen>(find.byType(BattleScreen))
         .battle;
     expect(battle.shields, 4);
+    // The new shield shows at once, not only after the next answer.
+    expect(find.byIcon(Icons.shield_rounded), findsNWidgets(4));
     expect(find.text('Kalkancı'), findsNothing);
   });
 

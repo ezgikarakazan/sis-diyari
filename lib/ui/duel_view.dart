@@ -24,6 +24,7 @@ class DuelView extends StatefulWidget {
     required this.onWon,
     required this.onContinue,
     this.onAnswered,
+    this.onUnitCalled,
     this.practice = false,
     this.scene,
     super.key,
@@ -47,6 +48,9 @@ class DuelView extends StatefulWidget {
 
   /// Called right after every answer.
   final ValueChanged<AnswerResult>? onAnswered;
+
+  /// Called when a unit has helped, which may add a shield.
+  final VoidCallback? onUnitCalled;
 
   @override
   State<DuelView> createState() => _DuelViewState();
@@ -895,10 +899,11 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     );
   }
 
-  void _call(Unit unit) => setState(() {
-    _battle.use(unit);
+  void _call(Unit unit) {
+    setState(() => _battle.use(unit));
     GameAudio.instance.play(unit == Unit.archer ? Sfx.arrow : Sfx.shield);
-  });
+    widget.onUnitCalled?.call();
+  }
 
   /// Keeps the pieces in place when the layout around the board changes.
   var _board = GlobalKey();

@@ -159,7 +159,8 @@ Question _rows(Random r) {
     prompt: 'Kaç farklı sıra sayısı seçilebilir?',
     answer: factors.length,
     traps: [factors.length - 2, factors.length ~/ 2, factors.length + 1],
-    hint: '$n sayısının bütün çarpanlarını say. 1’i ve $n’i unutma.',
+    hint:
+        '$n sayısının bütün çarpanlarını say. 1’i ve sayının kendisini unutma.',
     solution: 'Çarpanlar: ${factors.join(', ')}. Toplam ${factors.length}.',
     effort: factors.length,
   );
