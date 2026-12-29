@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
 import '../content/castles.dart';
+import '../content/village_unlocks.dart';
 import '../data/progress_store.dart';
 import '../domain/battle.dart';
 import '../domain/progress.dart';
@@ -132,15 +133,18 @@ class _CampScreenState extends State<CampScreen> {
       ),
     );
     if (index == null || !mounted) return;
+    if (index == LandMapScreen.village) return _openVillage();
     setState(() => _index = index);
     await _march();
   }
 
   Future<void> _openVillage() async {
-    await Navigator.of(context).push<void>(
+    final castle = await Navigator.of(context).push<int>(
       MaterialPageRoute(builder: (_) => VillageScreen(store: widget.store)),
     );
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() => _index = castle ?? _index);
+    if (castle != null) await _openLand();
   }
 
   Future<void> _restart() async {
@@ -316,9 +320,13 @@ class _CampScreenState extends State<CampScreen> {
   /// serve, a building to build or a page to clear.
   bool get _villageNews =>
       _progress.farm.crates > 0 ||
-      _progress.farm.beds.any((plant) => plant?.ripe ?? false) ||
+      _progress.farm.beds.any(
+        (plant) => plant?.isRipe(widget.store.seconds()) ?? false,
+      ) ||
       _progress.canServe ||
-      Building.values.any(_progress.canBuild) ||
+      Building.values.any(
+        (b) => _progress.canBuild(b) && isOpen(_progress, b),
+      ) ||
       _progress.buildings.contains(Building.library) &&
           _progress.pages.any((page) => page.due <= widget.store.today());
 

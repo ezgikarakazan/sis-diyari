@@ -448,7 +448,12 @@ void main() {
     stopMotion(tester);
     phone(tester, size: const Size(844, 390));
     final store = ProgressStore(
-      const Progress(grade: 5, gold: 160, storySeen: true),
+      Progress(
+        grade: 5,
+        gold: 160,
+        storySeen: true,
+        castles: {fractionCastle.id: const CastleProgress(securedRegions: 2)},
+      ),
     );
     await tester.pumpWidget(SisDiyariApp(store: store));
     await tapOn(tester, find.text('Köyüm'));
@@ -541,13 +546,16 @@ void main() {
     stopMotion(tester);
     phone(tester, size: const Size(844, 390));
     final store = ProgressStore(
-      const Progress(
+      Progress(
         grade: 5,
         storySeen: true,
-        buildings: {Building.canteen, Building.mill},
-        farm: Farm(water: 9),
+        buildings: const {Building.canteen, Building.mill},
+        farm: const Farm(water: 6),
+        castles: {fractionCastle.id: const CastleProgress(securedRegions: 1)},
       ),
     );
+    var now = 5000;
+    store.seconds = () => now;
     await tester.pumpWidget(SisDiyariApp(store: store));
     await tapOn(tester, find.text('Köyüm'));
     await tapOn(tester, find.bySemanticsLabel('Tohum sandığını aç'));
@@ -576,8 +584,13 @@ void main() {
 
     // Two sweeps with the can make everything ripe.
     await sweep('Su kabı', 3);
-    await sweep('Su kabı', 3);
-    expect(store.value.farm.water, 3);
+    expect(find.text('2:30'), findsOneWidget);
+    now += 30;
+    await tapOn(tester, find.bySemanticsLabel(RegExp('^1. tarla')));
+    expect(store.value.farm.water, 2);
+    expect(store.value.farm.canPick(0, now), isTrue);
+    // The others ripen on their own.
+    now += 120;
     for (var i = 1; i <= 3; i++) {
       await tapOn(tester, find.bySemanticsLabel(RegExp('^$i. tarla')));
     }
@@ -588,6 +601,28 @@ void main() {
     await tapOn(tester, find.text('Sofra kur'));
     expect(store.value.army, BattleRules.startingArmy + Building.mealVillagers);
     expect(store.value.farm.food, 2);
+  });
+
+  testWidgets('a closed building leads to its castle on the land map', (
+    tester,
+  ) async {
+    stopMotion(tester);
+    phone(tester, size: const Size(844, 390));
+    final store = ProgressStore(
+      const Progress(grade: 5, gold: 900, storySeen: true),
+    );
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    await tapOn(tester, find.text('Köyüm'));
+    await tapOn(tester, find.bySemanticsLabel('3. tarla, kilitli'));
+    expect(find.textContaining('Kesir Köprüsü çevresinde 1'), findsOneWidget);
+    await tapOn(tester, find.bySemanticsLabel('Değirmen, kilitli'));
+    expect(find.text('200 altına kur'), findsNothing);
+    await tapOn(tester, find.text('Haritada göster'));
+    expect(find.textContaining('Değirmen (2 bölge)'), findsOneWidget);
+
+    // And back to the village from there.
+    await tapOn(tester, find.bySemanticsLabel('Köyüm'));
+    expect(find.bySemanticsLabel('Değirmen, kilitli'), findsOneWidget);
   });
 
   testWidgets('a village job pays gold, water and a crate', (tester) async {
@@ -611,9 +646,9 @@ void main() {
         await reply(tester, battle);
       }
     }
-    expect(find.textContaining('5 sorudan 4 doğru\n18 altın'), findsOneWidget);
-    expect(store.value.farm.water, 4);
-    expect(store.value.gold, 2 + 3 + 3 + 5 + BattleRules.jobGold);
+    expect(find.textContaining('3 sorudan 2 doğru\n12 altın'), findsOneWidget);
+    expect(store.value.farm.water, 2);
+    expect(store.value.gold, 2 + 5 + BattleRules.jobGold);
     expect(store.value.pages, hasLength(1));
     await tapOn(tester, find.text('Köye dön'));
     expect(find.bySemanticsLabel('Tohum sandığını aç'), findsOneWidget);

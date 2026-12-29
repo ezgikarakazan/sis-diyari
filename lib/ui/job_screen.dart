@@ -12,7 +12,7 @@ import 'sprites.dart';
 import 'theme.dart';
 import 'village_widgets.dart';
 
-/// Five questions from the villagers, for gold. Pops with true when the job was
+/// Three questions from the villagers, for gold. Pops with true when the job was
 /// finished, because the plane is then on its way with seeds.
 class JobScreen extends StatefulWidget {
   const JobScreen({required this.store, super.key});
@@ -151,7 +151,11 @@ class _JobScreenState extends State<JobScreen>
         const SizedBox(width: 8),
         const SoundButton(),
         const Spacer(),
-        CountChip(Icons.quiz_rounded, _turn + 1, '. soru, toplam 5'),
+        CountChip(
+          Icons.quiz_rounded,
+          _turn + 1,
+          '. soru, toplam ${_questions.length}',
+        ),
         const SizedBox(width: 8),
         CountChip(Icons.paid_rounded, widget.store.value.gold, 'altın'),
       ],

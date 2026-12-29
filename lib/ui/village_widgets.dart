@@ -53,9 +53,19 @@ class SheetPicture extends StatelessWidget {
 /// A bed of the field with whatever grows in it. The box is as wide as the bed
 /// and tall enough for a sunflower.
 class BedPicture extends StatelessWidget {
-  const BedPicture({required this.plant, required this.width, super.key});
+  const BedPicture({
+    required this.plant,
+    required this.stage,
+    required this.width,
+    this.open = true,
+    super.key,
+  });
 
   final Plant? plant;
+  final int stage;
+
+  /// Closed beds are pale and carry a lock.
+  final bool open;
   final double width;
 
   /// The height of the box, and where the soil lies in it.
@@ -81,8 +91,21 @@ class BedPicture extends StatelessWidget {
             child: Image.asset(
               'assets/images/soil.webp',
               excludeFromSemantics: true,
+              opacity: AlwaysStoppedAnimation(open ? 1 : .45),
             ),
           ),
+          if (!open)
+            Positioned(
+              left: 0,
+              width: width,
+              top: height * _soil - 13,
+              child: const Icon(
+                Icons.lock_rounded,
+                size: 26,
+                color: Palette.paper,
+                shadows: [Shadow(blurRadius: 6)],
+              ),
+            ),
           if (plant case final plant?)
             Positioned(
               left: (width - crop) / 2,
@@ -91,7 +114,7 @@ class BedPicture extends StatelessWidget {
               // The plants stand at 71% of their picture.
               top: height * _soil - crop * .71,
               child: TweenAnimationBuilder<double>(
-                key: ValueKey((plant.crop, plant.stage)),
+                key: ValueKey((plant.crop, stage)),
                 tween: Tween(begin: still ? 1 : .3, end: 1),
                 duration: Duration(milliseconds: still ? 0 : 900),
                 curve: Curves.elasticOut,
@@ -104,7 +127,7 @@ class BedPicture extends StatelessWidget {
                   'crops',
                   columns: 3,
                   rows: Crop.values.length,
-                  column: plant.stage,
+                  column: stage,
                   row: plant.crop.index,
                 ),
               ),
@@ -247,6 +270,44 @@ class BurstPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(BurstPainter old) => true;
+}
+
+/// The time left until a plant is ripe.
+class CountdownChip extends StatelessWidget {
+  const CountdownChip(this.seconds, {super.key});
+
+  final int seconds;
+
+  static String text(int seconds) =>
+      '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+    decoration: BoxDecoration(
+      color: Palette.paper,
+      borderRadius: BorderRadius.circular(12),
+      boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 6)],
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.timer_rounded, size: 17, color: Palette.ink),
+        const SizedBox(width: 4),
+        Text(
+          text(seconds),
+          textScaler: TextScaler.noScaling,
+          style: const TextStyle(
+            fontSize: 17,
+            height: 1.2,
+            fontWeight: FontWeight.w800,
+            color: Palette.ink,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// A dark chip with an icon and a number.

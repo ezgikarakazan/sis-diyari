@@ -6,8 +6,9 @@ an item in the same pull request that finishes it.
 
 ## Game rules that must not change
 
-- The field never withers and never waits for the clock, so nothing calls the
-  child back to the game.
+- The field never withers, and correct answers always beat waiting: plants ripen
+  in five minutes, or at once with two drops of water. No messages call the child
+  back to the game.
 - No time pressure, no chat, no ads, no purchases and no personal data.
 - Mistakes teach: a hint and a second try first, then a short solution.
 - Soldiers and freed land are never taken away. A wrong answer costs 1 gold and
@@ -58,6 +59,7 @@ an item in the same pull request that finishes it.
 15. [x] Fights by hand: the player pushes the army and wipes the fog away
 16. [x] A village with a canteen and a mill, a field to sow, water and pick, jobs
     for gold, and a plane that brings seeds
+17. [x] Regions on the land map open beds and buildings in the village
 
 ## To do
 

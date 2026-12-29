@@ -1,3 +1,5 @@
+import 'dart:math';
+
 /// What can grow in the village field. The order is that of the pictures.
 enum Crop {
   wheat('Buğday'),
@@ -10,33 +12,53 @@ enum Crop {
   final String label;
 }
 
-/// A bed with something growing in it.
+/// A bed with something growing in it. Times are seconds since 1970, so plants
+/// keep growing while the game is closed.
 class Plant {
-  const Plant(this.crop, [this.stage = 0]);
+  const Plant(this.crop, this.readyAt);
 
   static Plant? fromJson(Object? json) {
-    if (json case {'crop': final String name, 'stage': final int stage}) {
+    if (json case {'crop': final String name}) {
       for (final crop in Crop.values) {
-        if (crop.name == name) return Plant(crop, stage.clamp(0, ripeStage));
+        if (crop.name == name) {
+          // Plants saved before there was a clock are simply ready.
+          return Plant(crop, json['ready'] is int ? json['ready']! as int : 0);
+        }
       }
     }
     return null;
   }
 
-  static const ripeStage = 2;
+  /// Five minutes from seed to harvest.
+  static const growSeconds = 5 * 60;
+
+  /// How much sooner a drop of water makes it ready. Two drops are enough.
+  static const waterSeconds = growSeconds ~/ 2;
 
   final Crop crop;
+  final int readyAt;
 
-  /// 0 is a sprout, [ripeStage] is ready to pick. One watering, one stage.
-  final int stage;
+  /// Seconds left at [now]. Never more than the full time, even when the
+  /// device's clock was changed.
+  int secondsLeft(int now) => (readyAt - now).clamp(0, growSeconds);
 
-  bool get ripe => stage >= ripeStage;
+  bool isRipe(int now) => secondsLeft(now) == 0;
 
-  Map<String, Object?> toJson() => {'crop': crop.name, 'stage': stage};
+  /// The picture to show: a sprout, a young plant, or a ripe one.
+  int stage(int now) => isRipe(now)
+      ? 2
+      : secondsLeft(now) <= growSeconds ~/ 2
+      ? 1
+      : 0;
+
+  Plant watered(int now) =>
+      Plant(crop, now + max(0, secondsLeft(now) - waterSeconds));
+
+  Map<String, Object?> toJson() => {'crop': crop.name, 'ready': readyAt};
 }
 
-/// The village field. Plants wait for the player: nothing withers, and nothing
-/// depends on the clock.
+/// The village field. Plants ripen on their own and then wait for the player:
+/// nothing ever withers.
 class Farm {
   const Farm({
     this.seeds = const {},
@@ -109,29 +131,29 @@ class Farm {
 
   bool canSow(int bed, Crop crop) => beds[bed] == null && seedsOf(crop) > 0;
 
-  Farm sow(int bed, Crop crop) {
+  Farm sow(int bed, Crop crop, int now) {
     _expect(canSow(bed, crop));
     return _with(
       seeds: {...seeds, crop: seedsOf(crop) - 1},
-      beds: _changed(bed, Plant(crop)),
+      beds: _changed(bed, Plant(crop, now + Plant.growSeconds)),
     );
   }
 
-  bool canWater(int bed) => water > 0 && beds[bed] != null && !beds[bed]!.ripe;
+  bool canWater(int bed, int now) =>
+      water > 0 && beds[bed] != null && !beds[bed]!.isRipe(now);
 
-  Farm pour(int bed) {
-    _expect(canWater(bed));
-    final plant = beds[bed]!;
+  Farm pour(int bed, int now) {
+    _expect(canWater(bed, now));
     return _with(
       water: water - 1,
-      beds: _changed(bed, Plant(plant.crop, plant.stage + 1)),
+      beds: _changed(bed, beds[bed]!.watered(now)),
     );
   }
 
-  bool canPick(int bed) => beds[bed]?.ripe ?? false;
+  bool canPick(int bed, int now) => beds[bed]?.isRipe(now) ?? false;
 
-  Farm pick(int bed) {
-    _expect(canPick(bed));
+  Farm pick(int bed, int now) {
+    _expect(canPick(bed, now));
     return _with(food: food + foodPerPlant, beds: _changed(bed, null));
   }
 

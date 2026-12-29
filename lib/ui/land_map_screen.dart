@@ -4,20 +4,26 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
 import '../content/castles.dart';
+import '../content/village_unlocks.dart';
+import '../domain/battle.dart';
 import '../domain/progress.dart';
 import 'game_widgets.dart';
 import 'map_data.dart';
 import 'maps/land_map.dart';
 import 'theme.dart';
+import 'village_widgets.dart';
 
 /// The whole land with every castle. Pops with the index of the castle to
-/// march to, or null.
+/// march to, [village] to visit the village, or null.
 class LandMapScreen extends StatefulWidget {
   const LandMapScreen({
     required this.progress,
     required this.selected,
     super.key,
   });
+
+  /// Popped instead of a castle.
+  static const village = -1;
 
   final Progress progress;
 
@@ -49,6 +55,30 @@ class _LandMapScreenState extends State<LandMapScreen>
 
   bool _freed(int index) => widget.progress.castle(castles[index].id).freed;
   int _region(int index) => _castleRegions[castles[index].map]!;
+
+  int _secured(int index) => min(
+    BattleRules.pathLength,
+    widget.progress.castle(castles[index].id).securedRegions,
+  );
+
+  /// How much of a region on the map is free, 0–1.
+  double _share(int region) {
+    for (var i = 0; i < castles.length; i++) {
+      if (_region(i) == region) return _secured(i) / BattleRules.pathLength;
+    }
+    return 0;
+  }
+
+  /// What the castle still has to give to the village.
+  String _gifts(int index) {
+    final waiting = [
+      for (final (regions, name) in giftsOf(castles[index]))
+        if (_secured(index) < regions) '$name ($regions bölge)',
+    ];
+    return waiting.isEmpty
+        ? 'Hangi kaleye yürüyelim?'
+        : 'Köyümüze kazandıracakları: ${waiting.join(', ')}.';
+  }
 
   @override
   void didChangeDependencies() {
@@ -155,8 +185,12 @@ class _LandMapScreenState extends State<LandMapScreen>
                     top: _data.fogRects[r - 1].top * h,
                     width: _data.fogRects[r - 1].width * w,
                     height: _data.fogRects[r - 1].height * h,
-                    // Castles show through, later chapters barely do.
-                    child: layer('fog_$r', r <= castles.length ? .78 : 1),
+                    // Castles show through, later chapters barely do, and the
+                    // fog thins with every freed region.
+                    child: layer(
+                      'fog_$r',
+                      r <= castles.length ? .82 - .5 * _share(r) : 1,
+                    ),
                   ),
               for (final MapEntry(key: r, value: name)
                   in _lockedRegions.entries)
@@ -167,12 +201,14 @@ class _LandMapScreenState extends State<LandMapScreen>
                   icon: Icons.lock_rounded,
                   onTap: () => setState(() => _locked = name),
                 ),
+              _village(Size(w, h)),
               for (var i = 0; i < castles.length; i++)
                 _place(
                   _data.centers[_region(i)],
                   Size(w, h),
                   castles[i].name,
                   stars: widget.progress.castle(castles[i].id).bestStars,
+                  freed: _freed(i) ? 0 : _secured(i),
                   selected: i == _index && _locked == null,
                   onTap: () => _select(i),
                 ),
@@ -209,6 +245,86 @@ class _LandMapScreenState extends State<LandMapScreen>
     );
   }
 
+  /// The player's village at the last camp, with the buildings that stand.
+  Widget _village(Size s) {
+    final size = s.height * .17;
+    final built = [
+      for (final building in Building.values)
+        if (widget.progress.buildings.contains(building)) building,
+    ];
+    return Positioned(
+      left: _data.centers[0].dx * s.width - size * 1.1,
+      top: _data.centers[0].dy * s.height - size * .95,
+      width: size * 2.2,
+      child: Semantics(
+        button: true,
+        label: 'Köyüm',
+        excludeSemantics: true,
+        onTap: _visit,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: _visit,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: size,
+                child: Stack(
+                  children: [
+                    for (final (i, building) in built.indexed)
+                      Positioned(
+                        left:
+                            size * (built.length == 1 ? .7 : .1 + i % 2 * .95),
+                        top: size * (i ~/ 2) * .38,
+                        width: size * .8,
+                        height: size * .8,
+                        child: building == Building.mill
+                            ? const SheetPicture('mill_frames', columns: 8)
+                            : Image.asset(
+                                'assets/images/${building.name}.webp',
+                                excludeFromSemantics: true,
+                              ),
+                      ),
+                    if (built.isEmpty)
+                      const Center(
+                        child: Icon(
+                          Icons.cottage_rounded,
+                          size: 34,
+                          color: Palette.paper,
+                          shadows: [Shadow(blurRadius: 6)],
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2F7F86),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Palette.paper, width: 2),
+                ),
+                child: const Text(
+                  'Köyüm',
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _visit() {
+    GameAudio.instance.play(Sfx.tap);
+    Navigator.of(context).pop(LandMapScreen.village);
+  }
+
   Widget _place(
     Offset at,
     Size s,
@@ -216,6 +332,7 @@ class _LandMapScreenState extends State<LandMapScreen>
     required VoidCallback onTap,
     IconData? icon,
     int stars = 0,
+    int freed = 0,
     bool selected = false,
   }) {
     const width = 150.0;
@@ -227,7 +344,11 @@ class _LandMapScreenState extends State<LandMapScreen>
       child: Semantics(
         button: true,
         selected: selected,
-        label: stars > 0 ? '$name, $stars yıldız' : name,
+        label: stars > 0
+            ? '$name, $stars yıldız'
+            : freed > 0
+            ? '$name, ${BattleRules.pathLength} bölgenin $freed tanesi serbest'
+            : name,
         excludeSemantics: true,
         onTap: onTap,
         child: GestureDetector(
@@ -278,6 +399,15 @@ class _LandMapScreenState extends State<LandMapScreen>
                             color: selected ? Palette.ink : Palette.paper,
                           ),
                         ),
+                        if (freed > 0)
+                          Text(
+                            '  $freed/${BattleRules.pathLength}',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: selected ? Palette.ink : Palette.lamp,
+                            ),
+                          ),
                         for (var i = 0; i < stars; i++)
                           Icon(
                             Icons.star_rounded,
@@ -312,7 +442,7 @@ class _LandMapScreenState extends State<LandMapScreen>
                   : free == castles.length
                   ? 'Dört kale de ışıl ışıl! İstediğimizde yeniden yarışırız.'
                   : '${castles[_index].name}: ${castles[_index].unit}. '
-                        'Hangi kaleye yürüyelim?',
+                        '${_gifts(_index)}',
             ),
           ),
         ),

@@ -243,8 +243,8 @@ class Progress {
   }
 
   /// Picks a ripe plant. The mill turns part of it into gold.
-  Progress pick(int bed) => copyWith(
-    farm: farm.pick(bed),
+  Progress pick(int bed, int now) => copyWith(
+    farm: farm.pick(bed, now),
     gold: gold + (buildings.contains(Building.mill) ? Building.millGold : 0),
   );
 

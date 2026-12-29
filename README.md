@@ -65,10 +65,13 @@ Between battles:
 - Gold builds a library and barracks in the village. The barracks send archers, who
   remove a wrong choice, and shield bearers, who add a shield, once per region
   each.
-- Village jobs are five questions each and pay gold. After every job and every
+- Village jobs are three questions each and pay gold. After every job and every
   freed region a plane drops a crate of seeds.
-- The player sows, waters and picks by hand. Every correct answer is a drop of
-  water. Nothing withers and nothing waits for the clock.
+- The player sows, waters and picks by hand. A plant is ripe after five minutes,
+  also while the game is closed. Every correct answer is a drop of water, and two
+  drops ripen a plant at once. Nothing withers.
+- Freed regions open new beds and buildings, so the village grows with the land
+  map.
 - The canteen turns the harvest into meals, and villagers who have eaten join the
   army. The mill turns it into gold as well.
 - A missed topic returns the next day and again two days later, in battle or in

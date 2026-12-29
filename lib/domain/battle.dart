@@ -36,8 +36,6 @@ abstract final class BattleRules {
   /// A village job: its questions, and the gold for finishing it.
   static const jobQuestions = [
     Difficulty.easy,
-    Difficulty.easy,
-    Difficulty.medium,
     Difficulty.medium,
     Difficulty.hard,
   ];

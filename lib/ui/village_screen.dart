@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
 import '../content/castles.dart';
+import '../content/village_unlocks.dart';
 import '../data/progress_store.dart';
 import '../domain/battle.dart';
 import '../domain/farm.dart';
@@ -16,7 +17,8 @@ import 'theme.dart';
 import 'village_widgets.dart';
 
 /// The player's village: buildings bought with gold, a field to sow, water and
-/// pick by hand, jobs for gold, and a plane that brings seeds.
+/// pick by hand, jobs for gold, and a plane that brings seeds. Pops with the
+/// index of a castle when the player wants to see it on the land map.
 class VillageScreen extends StatefulWidget {
   const VillageScreen({required this.store, super.key});
 
@@ -65,6 +67,13 @@ class _VillageScreenState extends State<VillageScreen>
   Timer? _takeOff;
   Timer? _feastOver;
 
+  /// Moves the countdowns on when nothing else is animated.
+  Timer? _tick;
+  Timer? _timerOver;
+
+  /// The bed whose countdown is showing, under a mouse or after a tap.
+  int? _timed;
+
   /// A crate stands on the ground, waiting to be opened.
   var _landed = false;
   var _feast = false;
@@ -86,6 +95,7 @@ class _VillageScreenState extends State<VillageScreen>
   Progress get _progress => widget.store.value;
   Farm get _farm => _progress.farm;
   bool get _still => MediaQuery.disableAnimationsOf(context);
+  int get _seconds => widget.store.seconds();
   double get _now => (_clock.lastElapsedDuration?.inMilliseconds ?? 0) / 1000;
 
   @override
@@ -93,6 +103,11 @@ class _VillageScreenState extends State<VillageScreen>
     super.didChangeDependencies();
     if (_still) {
       _landed = _farm.crates > 0;
+      _tick ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (_farm.beds.any((p) => p != null && !p.isRipe(_seconds - 1))) {
+          setState(() {});
+        }
+      });
     } else if (!_clock.isAnimating) {
       _clock.repeat();
       _expectPlane();
@@ -103,6 +118,8 @@ class _VillageScreenState extends State<VillageScreen>
   void dispose() {
     _takeOff?.cancel();
     _feastOver?.cancel();
+    _tick?.cancel();
+    _timerOver?.cancel();
     _clock.dispose();
     _plane.dispose();
     _drop.dispose();
@@ -161,9 +178,14 @@ class _VillageScreenState extends State<VillageScreen>
     final at = bed < _beds.length ? _beds[bed].center : Offset.zero;
     void change(Farm Function(Farm) step) =>
         widget.store.update((now) => now.copyWith(farm: step(now.farm)));
-    if (_farm.canPick(bed)) {
+    if (!isBedOpen(_progress, bed)) {
+      setState(() => _news = _need(unlockOfBed(bed)!, 'Bu tarlayı'));
+      return;
+    }
+    final now = _seconds;
+    if (_farm.canPick(bed, now)) {
       final mill = _progress.buildings.contains(Building.mill);
-      widget.store.update((now) => now.pick(bed));
+      widget.store.update((progress) => progress.pick(bed, now));
       GameAudio.instance.play(mill ? Sfx.coins : Sfx.region);
       setState(() {
         _news = null;
@@ -173,14 +195,14 @@ class _VillageScreenState extends State<VillageScreen>
     }
     switch (tool) {
       case _Seeds(:final crop) when _farm.canSow(bed, crop):
-        change((farm) => farm.sow(bed, crop));
+        change((farm) => farm.sow(bed, crop, now));
         GameAudio.instance.play(Sfx.plant);
         setState(() {
           _news = null;
           _burst(at, const Color(0xFF7A4E2A));
         });
-      case _Can() when _farm.canWater(bed):
-        change((farm) => farm.pour(bed));
+      case _Can() when _farm.canWater(bed, now):
+        change((farm) => farm.pour(bed, now));
         GameAudio.instance.play(Sfx.water);
         setState(() {
           _news = null;
@@ -192,13 +214,33 @@ class _VillageScreenState extends State<VillageScreen>
 
   /// A tap picks the fitting tool by itself.
   void _tapBed(int bed) {
-    if (_farm.beds[bed] != null) return _use(bed, const _Can());
+    if (!isBedOpen(_progress, bed)) return _use(bed, null);
+    if (_farm.beds[bed] != null) {
+      _use(bed, const _Can());
+      _showTimer(bed);
+      return;
+    }
     final chosen = _chosen;
     final crop = chosen is _Seeds && _farm.seedsOf(chosen.crop) > 0
         ? chosen.crop
         : Crop.values.where((c) => _farm.seedsOf(c) > 0).firstOrNull;
     if (crop != null) _use(bed, _Seeds(crop));
   }
+
+  /// Shows the countdown for a while, for players without a mouse.
+  void _showTimer(int bed) {
+    _timerOver?.cancel();
+    _timerOver = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _timed = null);
+    });
+    setState(() => _timed = bed);
+  }
+
+  String _need(Unlock unlock, String what) =>
+      '$what açmak için diyar haritasında '
+      '${unlock.castleFor(_progress).name} çevresinde '
+      '${unlock.regions} bölge kurtaralım. '
+      'Şu an: ${min(unlock.regions, unlock.freed(_progress))}/${unlock.regions}';
 
   void _carry(_Tool tool, Offset global) {
     final stage = _stage.currentContext!.findRenderObject()! as RenderBox;
@@ -210,7 +252,9 @@ class _VillageScreenState extends State<VillageScreen>
     final bed = _beds.indexWhere((rect) => rect.contains(at));
     if (bed == _over) return;
     _over = bed;
-    if (bed != -1) _use(bed, tool);
+    if (bed == -1) return;
+    _use(bed, tool);
+    if (_farm.beds[bed] != null) _showTimer(bed);
   }
 
   void _letGo() => setState(() {
@@ -282,22 +326,30 @@ class _VillageScreenState extends State<VillageScreen>
 
   /// The next useful thing to do.
   String get _advice {
-    final thirsty = _farm.beds.any((plant) => plant != null && !plant.ripe);
+    final now = _seconds;
+    final growing = _farm.beds.any((p) => p != null && !p.isRipe(now));
+    final room = [
+      for (var i = 0; i < Farm.bedCount; i++)
+        if (_farm.beds[i] == null && isBedOpen(_progress, i)) i,
+    ].isNotEmpty;
     return _plane.isAnimating || _drop.isAnimating
         ? 'Bak, uçak geliyor! Bize tohum getiriyor.'
         : _landed
         ? 'Uçak bize tohum getirdi! Sandığa dokun.'
-        : _farm.beds.any((plant) => plant?.ripe ?? false)
+        : _farm.beds.any((plant) => plant?.isRipe(now) ?? false)
         ? 'Ekinler olgunlaştı! Dokun ve topla.'
         : _progress.canServe
         ? 'Yiyeceğimiz yeter Komutanım. Yemekhanede sofra kuralım!'
-        : thirsty && _farm.water > 0
-        ? 'Fidanlar susadı. Su kabını tut, üstlerinde gezdir!'
-        : _farm.seeds.values.any((n) => n > 0) && _farm.beds.contains(null)
+        : _farm.seeds.values.any((n) => n > 0) && room
         ? 'Tohumu tut, toprağın üstünde gezdir!'
-        : thirsty
-        ? 'Suyumuz bitti. Her doğru cevap bir damla su getirir.'
-        : Building.values.any(_progress.canBuild)
+        : growing && _farm.water > 0
+        ? 'Ekinler büyüyor. Su verirsek daha çabuk olgunlaşır!'
+        : growing
+        ? 'Ekinler büyüyor. Her doğru cevap su kazandırır, su da onları '
+              'hızlandırır.'
+        : Building.values.any(
+            (b) => _progress.canBuild(b) && isOpen(_progress, b),
+          )
         ? 'Altınımız birikti. Yeni bir bina kuralım mı?'
         : 'Panodaki köy işlerini yapalım. Hem altın hem tohum kazanırız!';
   }
@@ -480,13 +532,19 @@ class _VillageScreenState extends State<VillageScreen>
     return _tappable(
       label: built
           ? building.label
-          : '${building.label}, ${building.price} altın',
+          : isOpen(_progress, building)
+          ? '${building.label}, ${building.price} altın'
+          : '${building.label}, kilitli',
       onTap: () => _visit(building),
       child: Stack(
         children: [
           Positioned.fill(
             child: Opacity(
-              opacity: built ? 1 : .42,
+              opacity: built
+                  ? 1
+                  : isOpen(_progress, building)
+                  ? .5
+                  : .28,
               child: building == Building.mill
                   ? SheetPicture(
                       'mill_frames',
@@ -507,7 +565,8 @@ class _VillageScreenState extends State<VillageScreen>
   /// Name or price, in front of the villagers.
   Widget _sign(Building building) {
     final built = _progress.buildings.contains(building);
-    final ready = _progress.canBuild(building);
+    final open = isOpen(_progress, building);
+    final ready = open && _progress.canBuild(building);
     final news =
         built &&
         switch (building) {
@@ -523,8 +582,12 @@ class _VillageScreenState extends State<VillageScreen>
           alignment: const Alignment(0, .98),
           child: FittedBox(
             child: _tag(
-              built ? building.label : '${building.price} altın',
-              icon: built ? null : Icons.construction_rounded,
+              built || !open ? building.label : '${building.price} altın',
+              icon: built
+                  ? null
+                  : open
+                  ? Icons.construction_rounded
+                  : Icons.lock_rounded,
               bright: ready || news,
             ),
           ),
@@ -577,31 +640,67 @@ class _VillageScreenState extends State<VillageScreen>
 
   Widget _bed(int i, double width) {
     final plant = _farm.beds[i];
-    return _tappable(
-      label: switch (plant) {
-        null => '${i + 1}. tarla, boş',
-        Plant(ripe: true) => '${i + 1}. tarla, ${plant.crop.label}, toplanacak',
-        _ => '${i + 1}. tarla, ${plant.crop.label}, su bekliyor',
-      },
-      onTap: () => _tapBed(i),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          BedPicture(plant: plant, width: width),
-          if (plant != null)
-            Positioned(
-              right: width * .02,
-              bottom: 0,
-              child: Icon(
-                plant.ripe
-                    ? Icons.shopping_basket_rounded
-                    : Icons.water_drop_rounded,
-                size: 22,
-                color: plant.ripe ? Palette.lamp : const Color(0xFF8AD8FF),
-                shadows: const [Shadow(blurRadius: 5)],
-              ),
+    final now = _seconds;
+    final open = isBedOpen(_progress, i);
+    final left = plant?.secondsLeft(now) ?? 0;
+    final growing = plant != null && left > 0;
+    return MouseRegion(
+      onEnter: (_) => setState(() => _timed = i),
+      onExit: (_) => setState(() => _timed = null),
+      child: _tappable(
+        label: !open
+            ? '${i + 1}. tarla, kilitli'
+            : plant == null
+            ? '${i + 1}. tarla, boş'
+            : growing
+            ? '${i + 1}. tarla, ${plant.crop.label}, '
+                  '${(left / 60).ceil()} dakika sonra hazır'
+            : '${i + 1}. tarla, ${plant.crop.label}, toplanacak',
+        onTap: () => _tapBed(i),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            BedPicture(
+              plant: plant,
+              stage: plant?.stage(now) ?? 0,
+              width: width,
+              open: open,
             ),
-        ],
+            if (growing)
+              Positioned(
+                left: width * .08,
+                right: width * .08,
+                bottom: 0,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(5),
+                  child: LinearProgressIndicator(
+                    value: 1 - left / Plant.growSeconds,
+                    minHeight: 7,
+                    color: const Color(0xFF7ED957),
+                    backgroundColor: const Color(0xCC0D242B),
+                  ),
+                ),
+              ),
+            if (plant != null && !growing)
+              Positioned(
+                right: width * .02,
+                bottom: 0,
+                child: const Icon(
+                  Icons.shopping_basket_rounded,
+                  size: 22,
+                  color: Palette.lamp,
+                  shadows: [Shadow(blurRadius: 5)],
+                ),
+              ),
+            if (growing && _timed == i)
+              Positioned(
+                left: 0,
+                right: 0,
+                top: width * .16,
+                child: Center(child: CountdownChip(left)),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -796,6 +895,7 @@ class _VillageScreenState extends State<VillageScreen>
   /// Opens the panel of a building.
   Future<void> _visit(Building building) async {
     GameAudio.instance.play(Sfx.tap);
+    final village = Navigator.of(context);
     final action = await showDialog<VoidCallback>(
       context: context,
       builder: (context) => Dialog(
@@ -809,8 +909,12 @@ class _VillageScreenState extends State<VillageScreen>
         ),
       ),
     );
-    if (mounted) action?.call();
+    if (!mounted || action == null) return;
+    action == _showOnMap ? village.pop(unlockOf(building)!.castle) : action();
   }
+
+  /// Stands for leaving the village for the land map.
+  static void _showOnMap() {}
 
   Widget _panel(Building building, void Function(VoidCallback) choose) {
     final built = _progress.buildings.contains(building);
@@ -865,7 +969,16 @@ class _VillageScreenState extends State<VillageScreen>
                     Building.canteen => _meal(choose),
                     Building.mill => [_text(building.purpose)],
                   }
-                else ...[
+                else if (!isOpen(_progress, building)) ...[
+                  _text(building.purpose),
+                  const SizedBox(height: 6),
+                  _text(_need(unlockOf(building)!, 'Burayı')),
+                  const SizedBox(height: 10),
+                  GameButton.text(
+                    'Haritada göster',
+                    onTap: () => choose(_showOnMap),
+                  ),
+                ] else ...[
                   _text(building.purpose),
                   const SizedBox(height: 10),
                   GameButton.text(
