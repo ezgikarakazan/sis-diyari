@@ -8,7 +8,8 @@ enum Good {
   sunflower('Ayçiçeği', 4),
   egg('Yumurta', 5),
   wool('Yün', 8, edible: false),
-  honey('Bal', 7);
+  honey('Bal', 7),
+  bread('Ekmek', 9);
 
   const Good(this.label, this.price, {this.edible = true});
 
@@ -173,6 +174,7 @@ class Farm {
 
   static const bedCount = 6;
   static const foodPerPlant = 2;
+  static const wheatPerBatch = 2;
 
   final Map<Crop, int> seeds;
   final List<Plant?> beds;
@@ -262,6 +264,15 @@ class Farm {
     }
     return _with(goods: next);
   }
+
+  bool get canBake => goodsOf(Good.wheat) >= wheatPerBatch;
+
+  Farm bake(int loaves) {
+    _expect(canBake);
+    return _with(goods: _plus(Good.wheat, -wheatPerBatch))._withBread(loaves);
+  }
+
+  Farm _withBread(int loaves) => _with(goods: _plus(Good.bread, loaves));
 
   /// Takes goods off the shelf. The market calls this.
   Farm sell(Map<Good, int> sold) {

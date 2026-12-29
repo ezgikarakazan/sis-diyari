@@ -105,50 +105,76 @@ enum Building {
     100,
     'Bilemediğin konular burada sisli sayfa olur. Aydınlattıkça ek altın '
         'kazanırsın.',
+    perks: [BattleRules.libraryGold, 15, 20],
+    perk: 'Aydınlanan sayfa başına ek altın',
   ),
   barracks(
     'Kışla',
     150,
     'Okçu ve Kalkancı savaşta sana yardım eder. Her biri her bölgede bir kez '
         'kullanılır.',
+    perks: [0, 2, 4],
+    perk: 'Kurtarılan bölge başına ek asker',
   ),
   canteen(
     'Yemekhane',
     120,
     'Tarladan topladıklarınla halka sofra kurarsın. Karnı doyan köylüler '
         'ordumuza katılır.',
+    perks: [5, 8, 12],
+    perk: 'Her sofrada orduya katılan köylü',
   ),
   mill(
     'Değirmen',
     200,
-    'Topladığın her ekin için ayrıca $millGold altın kazandırır.',
+    'Topladığın her ekin için ayrıca altın kazandırır.',
+    perks: [4, 6, 8],
+    perk: 'Ekin başına ek altın',
   ),
   market(
     'Pazar yeri',
     160,
     'Ürünlerini müşterilere satarsın. Para üstünü doğru verirsen bahşiş de '
         'alırsın.',
+    perks: [3, 5, 8],
+    perk: 'Doğru para üstü için bahşiş',
+  ),
+  bakery(
+    'Fırın',
+    180,
+    'Buğdaydan ekmek pişirirsin. Unu doğru ölçersen bir ekmek de fazladan '
+        'çıkar.',
+    perks: [2, 3, 4],
+    perk: 'Her tepside çıkan ekmek',
   );
 
-  /// Food for one meal, and the villagers it brings to the army.
+  /// Food for one meal.
   static const mealFood = 4;
-  static const mealVillagers = 5;
 
-  /// Extra gold for every plant that is picked.
-  static const millGold = 4;
+  static const levels = 3;
 
-  /// The tip for giving the right change at the first try.
-  static const tipGold = 3;
-
-  const Building(this.label, this.price, this.purpose);
+  const Building(
+    this.label,
+    this.price,
+    this.purpose, {
+    required this.perks,
+    required this.perk,
+  });
 
   final String label;
   final int price;
   final String purpose;
+
+  /// What the building gives at each level, and what that number means.
+  final List<int> perks;
+  final String perk;
+
+  /// Gold to go from [level] to the next one.
+  int upgradePrice(int level) => level == 1 ? price : price * 3 ~/ 2;
 }
 
 /// Things that are counted, for the badge book.
-enum Count { right, picked, sold, meals }
+enum Count { right, picked, sold, meals, baked }
 
 /// First tries at one topic, for the parents' page.
 class TopicRecord {
@@ -184,6 +210,7 @@ class Progress {
     this.castles = const {},
     this.pages = const [],
     this.buildings = const {},
+    this.upgrades = const {},
     this.recent = const [],
     this.storySeen = false,
     this.endingsSeen = const {},
@@ -242,6 +269,15 @@ class Progress {
         if (buildings is List)
           for (final building in Building.values)
             if (buildings.contains(building.name)) building,
+      },
+      upgrades: {
+        if (json['upgrades'] case final Map<Object?, Object?> upgrades)
+          for (final building in Building.values)
+            if (_count(upgrades[building.name]) > 0)
+              building: min(
+                Building.levels - 1,
+                _count(upgrades[building.name]),
+              ),
       },
       recent: [if (recent is List) ...recent.whereType<bool>()],
       storySeen: json['storySeen'] == true,
@@ -313,6 +349,9 @@ class Progress {
   /// Missed topics that are not learned yet.
   final List<FoggyPage> pages;
   final Set<Building> buildings;
+
+  /// Levels gained after a building was built.
+  final Map<Building, int> upgrades;
 
   /// The latest first tries, for the quiet difficulty adjustment.
   final List<bool> recent;
@@ -427,7 +466,7 @@ class Progress {
   Progress sell(Map<Good, int> goods, int price, {required bool right}) {
     final sold = farm.sell(goods);
     return copyWith(
-      gold: gold + price + (right ? Building.tipGold : 0),
+      gold: gold + price + (right ? perk(Building.market) : 0),
       farm: right ? sold.addWater() : sold,
       counts: _counted(Count.sold),
     );
@@ -456,11 +495,49 @@ class Progress {
     );
   }
 
+  /// 0 when it is not built, else 1 to [Building.levels].
+  int level(Building building) =>
+      buildings.contains(building) ? 1 + (upgrades[building] ?? 0) : 0;
+
+  /// What a building gives now; 0 when it is not built.
+  int perk(Building building) =>
+      level(building) == 0 ? 0 : building.perks[level(building) - 1];
+
+  bool canUpgrade(Building building) {
+    final now = level(building);
+    return now > 0 &&
+        now < Building.levels &&
+        gold >= building.upgradePrice(now);
+  }
+
+  Progress upgrade(Building building) {
+    if (!canUpgrade(building)) throw StateError('Cannot upgrade $building');
+    final now = level(building);
+    return copyWith(
+      gold: gold - building.upgradePrice(now),
+      upgrades: {...upgrades, building: now},
+    );
+  }
+
+  bool get canBake => buildings.contains(Building.bakery) && farm.canBake;
+
+  /// Loaves out of the oven, one more when the flour was right at once.
+  int loaves({required bool right}) => perk(Building.bakery) + (right ? 1 : 0);
+
+  Progress bake({required bool right}) {
+    if (!canBake) throw StateError('Nothing can be baked');
+    final baked = farm.bake(loaves(right: right));
+    return copyWith(
+      farm: right ? baked.addWater() : baked,
+      counts: _counted(Count.baked),
+    );
+  }
+
   /// Picks a ripe plant. The mill turns part of it into gold.
   Progress pick(int bed, int now) => copyWith(
     farm: farm.pick(bed, now),
     counts: _counted(Count.picked),
-    gold: gold + (buildings.contains(Building.mill) ? Building.millGold : 0),
+    gold: gold + perk(Building.mill),
   );
 
   bool get canServe =>
@@ -472,7 +549,7 @@ class Progress {
     return copyWith(
       farm: farm.eat(Building.mealFood),
       counts: _counted(Count.meals),
-      army: army + Building.mealVillagers,
+      army: army + perk(Building.canteen),
     );
   }
 
@@ -509,6 +586,7 @@ class Progress {
     dueTopics: dueTopics(castle.id, today),
     recent: recent,
     companion: companion,
+    extraRecruits: perk(Building.barracks),
   );
 
   /// A single question on a foggy page, outside any battle.
@@ -528,6 +606,7 @@ class Progress {
     Map<String, CastleProgress>? castles,
     List<FoggyPage>? pages,
     Set<Building>? buildings,
+    Map<Building, int>? upgrades,
     List<bool>? recent,
     bool? storySeen,
     Set<int>? endingsSeen,
@@ -548,6 +627,7 @@ class Progress {
     castles: castles ?? this.castles,
     pages: pages ?? this.pages,
     buildings: buildings ?? this.buildings,
+    upgrades: upgrades ?? this.upgrades,
     recent: recent ?? this.recent,
     storySeen: storySeen ?? this.storySeen,
     endingsSeen: endingsSeen ?? this.endingsSeen,
@@ -589,7 +669,7 @@ class Progress {
     } else if (page != null &&
         result == AnswerResult.correct &&
         page.due <= today) {
-      final bonus = practice ? BattleRules.libraryGold : 0;
+      final bonus = practice ? perk(Building.library) : 0;
       if (page.lastRight != null && page.lastRight != today) {
         pages.removeAt(index);
         battle.reward(page.topic, page.lostGold + bonus);
@@ -661,6 +741,9 @@ class Progress {
     },
     'pages': [for (final page in pages) page.toJson()],
     'buildings': [for (final building in buildings) building.name],
+    'upgrades': {
+      for (final MapEntry(:key, :value) in upgrades.entries) key.name: value,
+    },
     'recent': recent,
     'storySeen': storySeen,
     'endings': [...endingsSeen],

@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/farm.dart';
+import '../domain/progress.dart';
+import 'game_widgets.dart';
 import 'sprites.dart';
 import 'theme.dart';
 
@@ -48,6 +50,125 @@ class SheetPicture extends StatelessWidget {
       );
     },
   );
+}
+
+/// A building with what its level adds: flowers and lanterns in front from the
+/// second level on, masts with stars behind it at the third.
+class BuildingPicture extends StatelessWidget {
+  const BuildingPicture(
+    this.building, {
+    this.level = 1,
+    this.frame = 0,
+    super.key,
+  });
+
+  final Building building;
+  final int level;
+
+  /// The sails of the mill, 0 to 7.
+  final int frame;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      if (level >= 3) _extra('level_back'),
+      if (building == Building.mill)
+        SheetPicture('mill_frames', columns: 8, column: frame)
+      else
+        Image.asset(
+          'assets/images/${building.name}.webp',
+          excludeFromSemantics: true,
+        ),
+      if (level >= 2) _extra('level_front'),
+    ],
+  );
+
+  Widget _extra(String name) {
+    final picture = Image.asset(
+      'assets/images/$name.webp',
+      excludeFromSemantics: true,
+    );
+    // The mill is taller, so its ground is smaller and lower.
+    return building == Building.mill
+        ? FractionalTranslation(
+            translation: const Offset(0, .043),
+            child: Transform.scale(scale: .935, child: picture),
+          )
+        : picture;
+  }
+}
+
+/// The level of a building as stars, what it gives, and the next level.
+class LevelOffer extends StatelessWidget {
+  const LevelOffer({
+    required this.progress,
+    required this.building,
+    required this.onUpgrade,
+    super.key,
+  });
+
+  final Progress progress;
+  final Building building;
+  final VoidCallback onUpgrade;
+
+  @override
+  Widget build(BuildContext context) {
+    final level = progress.level(building);
+    final last = level == Building.levels;
+    final price = last ? 0 : building.upgradePrice(level);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Semantics(
+              label: 'Seviye $level',
+              child: Row(
+                children: [
+                  for (var i = 1; i <= Building.levels; i++)
+                    Icon(
+                      i <= level
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      size: 24,
+                      color: Palette.lamp,
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '${building.perk}: '
+                '${building.perks[level - 1]}'
+                '${last ? '' : ' → ${building.perks[level]}'}',
+                style: const TextStyle(fontSize: 15, height: 1.2),
+              ),
+            ),
+          ],
+        ),
+        if (!last) ...[
+          const SizedBox(height: 6),
+          GameButton.text(
+            'Yükselt: $price altın',
+            sound: null,
+            onTap: progress.canUpgrade(building) ? onUpgrade : null,
+          ),
+          if (progress.gold < price)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                '${price - progress.gold} altın daha gerek.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 15),
+              ),
+            ),
+        ],
+      ],
+    );
+  }
 }
 
 /// A bed of the field with whatever grows in it. The box is as wide as the bed

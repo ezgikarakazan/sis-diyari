@@ -601,11 +601,14 @@ void main() {
       await tapOn(tester, find.bySemanticsLabel(RegExp('^$i. tarla')));
     }
     expect(store.value.farm.food, 3 * Farm.foodPerPlant);
-    expect(store.value.gold, 3 * Building.millGold);
+    expect(store.value.gold, 3 * Building.mill.perks.first);
 
     await tapOn(tester, find.bySemanticsLabel('Yemekhane'));
     await tapOn(tester, find.text('Sofra kur'));
-    expect(store.value.army, BattleRules.startingArmy + Building.mealVillagers);
+    expect(
+      store.value.army,
+      BattleRules.startingArmy + Building.canteen.perks.first,
+    );
     expect(store.value.farm.food, 2);
   });
 
@@ -629,6 +632,48 @@ void main() {
     // And back to the village from there.
     await tapOn(tester, find.bySemanticsLabel('Köyüm'));
     expect(find.bySemanticsLabel('Değirmen, kilitli'), findsOneWidget);
+  });
+
+  testWidgets('bread is baked with the right amount of flour', (tester) async {
+    stopMotion(tester);
+    phone(tester, size: const Size(667, 375));
+    final store = ProgressStore(
+      const Progress(
+        grade: 5,
+        gold: 200,
+        storySeen: true,
+        buildings: {Building.bakery},
+        farm: Farm(crates: 0, goods: {Good.wheat: 4}),
+      ),
+    );
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    await tapOn(tester, find.text('Köyüm'));
+
+    // A better oven first.
+    await tapOn(tester, find.bySemanticsLabel('Fırın'));
+    await tapOn(tester, find.text('Yükselt: 180 altın'));
+    expect(store.value.level(Building.bakery), 2);
+    expect(store.value.gold, 20);
+
+    await tapOn(tester, find.bySemanticsLabel('Fırın'));
+    await tapOn(tester, find.text('Ekmek yap'));
+    // A full jar is never what a recipe asks for in year 5.
+    for (var tray = 0; tray < 2; tray++) {
+      await tapOn(tester, find.bySemanticsLabel('1/8 bardak un ekle'));
+      await tapOn(tester, find.byTooltip('Son bardağı geri al'));
+      for (var i = 0; i < 4; i++) {
+        await tapOn(tester, find.bySemanticsLabel('1 bardak un ekle'));
+      }
+      await tapOn(tester, find.text('Pişir'));
+      expect(find.textContaining('Bir hakkın daha var'), findsOneWidget);
+      await tapOn(tester, find.text('Pişir'));
+      expect(find.textContaining('Birlikte bakalım'), findsOneWidget);
+      await tapOn(tester, find.text('Anladım, pişir'));
+      expect(store.value.farm.goodsOf(Good.bread), 3 * (tray + 1));
+      if (tray == 0) await tapOn(tester, find.text('Yeni tepsi'));
+    }
+    await tapOn(tester, find.text('Köye dön'));
+    expect(find.bySemanticsLabel('Fırın'), findsOneWidget);
   });
 
   testWidgets('animals are bought, fed and sold at the market', (tester) async {
@@ -764,7 +809,10 @@ void main() {
     await tester.pumpWidget(SisDiyariApp(store: store));
     expect(store.value.newMedals, {Medal.spark, Medal.harvest});
     await tapOn(tester, find.byTooltip('Rozet defteri'));
-    expect(find.text('Rozet defteri: 2 / 14'), findsOneWidget);
+    expect(
+      find.text('Rozet defteri: 2 / ${Medal.values.length}'),
+      findsOneWidget,
+    );
     expect(find.bySemanticsLabel(RegExp('100 doğru.*12 / 100')), findsOne);
     expect(store.value.newMedals, isEmpty);
   });

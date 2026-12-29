@@ -11,6 +11,7 @@ import '../domain/battle.dart';
 import '../domain/farm.dart';
 import '../domain/progress.dart';
 import '../domain/ware.dart';
+import 'bakery_screen.dart';
 import 'game_widgets.dart';
 import 'job_screen.dart';
 import 'pasture_screen.dart';
@@ -288,9 +289,31 @@ class _VillageScreenState extends State<VillageScreen>
           'Yemekhane açıldı! ${Building.mealFood} yiyecek toplayınca halka '
               'sofra kurarız.',
         Building.mill => 'Değirmen dönüyor! Artık ekinler altın da getirir.',
+        Building.bakery =>
+          'Fırınımız tütüyor! ${Farm.wheatPerBatch} buğday getir, birlikte '
+              'ekmek yapalım.',
         Building.market => '',
       };
     });
+  }
+
+  void _upgrade(Building building) {
+    widget.store.update((now) => now.upgrade(building));
+    GameAudio.instance
+      ..play(Sfx.coins)
+      ..play(Sfx.freed);
+    setState(
+      () => _news = _progress.level(building) == Building.levels
+          ? '${building.label} artık en güzel hâlinde. Bayraklara bak!'
+          : '${building.label} büyüdü! Önüne çiçekler ve fenerler geldi.',
+    );
+  }
+
+  Future<void> _bake() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => BakeryScreen(store: widget.store)),
+    );
+    if (mounted) setState(() => _news = null);
   }
 
   void _serve() {
@@ -305,7 +328,7 @@ class _VillageScreenState extends State<VillageScreen>
     setState(() {
       _feast = !_still;
       _news =
-          'Afiyet olsun! ${Building.mealVillagers} köylü doydu ve ordumuza '
+          'Afiyet olsun! ${_progress.perk(Building.canteen)} köylü doydu ve ordumuza '
           'katıldı.';
     });
   }
@@ -341,6 +364,8 @@ class _VillageScreenState extends State<VillageScreen>
         ? 'Uçak bize tohum getirdi! Sandığa dokun.'
         : _farm.beds.any((plant) => plant?.isRipe(now) ?? false)
         ? 'Ekinler olgunlaştı! Dokun ve topla.'
+        : _progress.canBake
+        ? 'Buğdayımız hazır. Fırında ekmek pişirelim mi?'
         : _progress.canServe
         ? 'Yiyeceğimiz yeter Komutanım. Yemekhanede sofra kuralım!'
         : _farm.seeds.values.any((n) => n > 0) && room
@@ -379,7 +404,7 @@ class _VillageScreenState extends State<VillageScreen>
     final tall = max(h, w * _picture.height / _picture.width);
     double y(double part) => part * tall - (tall - h) * .75;
 
-    final house = min(h * .37, w * .17);
+    final house = min(h * .37, w * .165);
     final bed = min(w * .137, h * .32);
     final tray = min(66.0, h * .19);
     final bedTop = h - tray - 4 - BedPicture.heightFor(bed);
@@ -393,12 +418,13 @@ class _VillageScreenState extends State<VillageScreen>
           BedPicture.heightFor(bed),
         ),
     ];
-    final crate = Offset(w * .575, y(.645));
+    final crate = Offset(w * .487, y(.675));
     const places = {
-      Building.library: .105,
-      Building.barracks: .285,
-      Building.canteen: .69,
-      Building.mill: .88,
+      Building.library: .088,
+      Building.barracks: .252,
+      Building.bakery: .575,
+      Building.canteen: .742,
+      Building.mill: .905,
     };
     return Stack(
       key: _stage,
@@ -431,7 +457,7 @@ class _VillageScreenState extends State<VillageScreen>
             child: _house(building),
           ),
         Positioned(
-          left: w * .47 - house * .36,
+          left: w * .413 - house * .36,
           top: y(.655) - house * .72,
           width: house * .72,
           height: house * .72,
@@ -456,7 +482,7 @@ class _VillageScreenState extends State<VillageScreen>
             child: _sign(building),
           ),
         Positioned(
-          left: w * .47 - house * .36,
+          left: w * .413 - house * .36,
           top: y(.655) - house * .72,
           width: house * .72,
           height: house * .72,
@@ -531,10 +557,10 @@ class _VillageScreenState extends State<VillageScreen>
   /// Where each decoration stands: across, height of its foot in the picture,
   /// and size next to a house.
   static const _decorations = [
-    (Ware.flags, .785, .535, .62),
-    (Ware.flowers, .195, .575, .42),
-    (Ware.park, .575, .575, .62),
-    (Ware.fountain, .383, .605, .50),
+    (Ware.flags, .823, .535, .62),
+    (Ware.flowers, .170, .575, .42),
+    (Ware.park, .660, .560, .60),
+    (Ware.fountain, .340, .590, .46),
     (Ware.lamps, .022, .655, .55),
     (Ware.lamps, .982, .655, .55),
   ];
@@ -732,16 +758,11 @@ class _VillageScreenState extends State<VillageScreen>
                   : isOpen(_progress, building)
                   ? .5
                   : .28,
-              child: building == Building.mill
-                  ? SheetPicture(
-                      'mill_frames',
-                      columns: 8,
-                      column: built ? (_clock.value * 480).floor() % 8 : 0,
-                    )
-                  : Image.asset(
-                      'assets/images/${building.name}.webp',
-                      excludeFromSemantics: true,
-                    ),
+              child: BuildingPicture(
+                building,
+                level: _progress.level(building),
+                frame: built ? (_clock.value * 480).floor() % 8 : 0,
+              ),
             ),
           ),
         ],
@@ -761,6 +782,7 @@ class _VillageScreenState extends State<VillageScreen>
             (page) => page.due <= widget.store.today(),
           ),
           Building.canteen => _progress.canServe,
+          Building.bakery => _progress.canBake,
           _ => false,
         };
     return IgnorePointer(
@@ -1088,12 +1110,7 @@ class _VillageScreenState extends State<VillageScreen>
           flex: 4,
           child: AspectRatio(
             aspectRatio: 1,
-            child: building == Building.mill
-                ? const SheetPicture('mill_frames', columns: 8)
-                : Image.asset(
-                    'assets/images/${building.name}.webp',
-                    excludeFromSemantics: true,
-                  ),
+            child: BuildingPicture(building, level: _progress.level(building)),
           ),
         ),
         const SizedBox(width: 10),
@@ -1125,15 +1142,21 @@ class _VillageScreenState extends State<VillageScreen>
                     ),
                   ],
                 ),
-                if (built)
+                if (built) ...[
                   ...switch (building) {
                     Building.library => _pages(choose),
                     Building.barracks => _units(),
                     Building.canteen => _meal(choose),
+                    Building.bakery => _oven(choose),
                     Building.mill ||
                     Building.market => [_text(building.purpose)],
-                  }
-                else if (!isOpen(_progress, building)) ...[
+                  },
+                  LevelOffer(
+                    progress: _progress,
+                    building: building,
+                    onUpgrade: () => choose(() => _upgrade(building)),
+                  ),
+                ] else if (!isOpen(_progress, building)) ...[
                   _text(building.purpose),
                   const SizedBox(height: 6),
                   _text(_need(unlockOf(building)!, 'Burayı')),
@@ -1173,13 +1196,25 @@ class _VillageScreenState extends State<VillageScreen>
   List<Widget> _meal(void Function(VoidCallback) choose) => [
     _text(
       'Bir sofra ${Building.mealFood} yiyecek ister. Sende ${_farm.food} var. '
-      'Her sofradan sonra ${Building.mealVillagers} köylü orduya katılır.',
+      'Karnı doyan köylüler orduya katılır.',
     ),
     const SizedBox(height: 10),
     GameButton.text(
       'Sofra kur',
       sound: null,
       onTap: _progress.canServe ? () => choose(_serve) : null,
+    ),
+  ];
+
+  List<Widget> _oven(void Function(VoidCallback) choose) => [
+    _text(
+      'Bir tepsi ${Farm.wheatPerBatch} buğday ister. Sende '
+      '${_farm.goodsOf(Good.wheat)} var. Ekmek pazarda iyi para eder.',
+    ),
+    const SizedBox(height: 10),
+    GameButton.text(
+      'Ekmek yap',
+      onTap: _progress.canBake ? () => choose(_bake) : null,
     ),
   ];
 
