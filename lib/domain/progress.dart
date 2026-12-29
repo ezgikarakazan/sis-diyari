@@ -1,7 +1,9 @@
 import 'dart:math';
 
 import 'battle.dart';
+import 'companion.dart';
 import 'farm.dart';
+import 'rank.dart';
 import 'question.dart';
 
 /// What the player has achieved in one castle.
@@ -118,6 +120,12 @@ enum Building {
     'Değirmen',
     200,
     'Topladığın her ekin için ayrıca $millGold altın kazandırır.',
+  ),
+  market(
+    'Pazar yeri',
+    160,
+    'Ürünlerini müşterilere satarsın. Para üstünü doğru verirsen bahşiş de '
+        'alırsın.',
   );
 
   /// Food for one meal, and the villagers it brings to the army.
@@ -126,6 +134,9 @@ enum Building {
 
   /// Extra gold for every plant that is picked.
   static const millGold = 4;
+
+  /// The tip for giving the right change at the first try.
+  static const tipGold = 3;
 
   const Building(this.label, this.price, this.purpose);
 
@@ -148,6 +159,8 @@ class Progress {
     this.endingsSeen = const {},
     this.muted = false,
     this.farm = const Farm(),
+    this.companions = const {},
+    this.companion,
   });
 
   /// Missing or odd values fall back to those of a new game.
@@ -158,6 +171,12 @@ class Progress {
     final recent = json['recent'];
     final endings = json['endings'];
     final grade = json['grade'];
+    final companions = json['companions'];
+    final owned = {
+      if (companions is List)
+        for (final companion in Companion.values)
+          if (companions.contains(companion.name)) companion,
+    };
     return Progress(
       grade: grades.contains(grade)
           ? grade! as int
@@ -192,6 +211,8 @@ class Progress {
       },
       muted: json['muted'] == true,
       farm: Farm.fromJson(json['farm']),
+      companions: owned,
+      companion: owned.where((c) => c.name == json['companion']).firstOrNull,
     );
   }
 
@@ -219,6 +240,47 @@ class Progress {
   final bool muted;
   final Farm farm;
 
+  /// Animals that have joined the player, and the one who comes along.
+  final Set<Companion> companions;
+  final Companion? companion;
+
+  /// Regions freed in all school years, castles included.
+  int get regionsFreed =>
+      [for (final castle in castles.values) castle.securedRegions]
+          .fold(0, (sum, n) => sum + n);
+
+  Rank get rank => Rank.at(regionsFreed);
+
+  bool canBuy(Animal animal) =>
+      farm.pen(animal).count < Pen.limit && gold >= animal.price;
+
+  Progress buy(Animal animal) {
+    if (!canBuy(animal)) throw StateError('Cannot buy $animal');
+    return copyWith(gold: gold - animal.price, farm: farm.addAnimal(animal));
+  }
+
+  bool canAdopt(Companion companion) =>
+      !companions.contains(companion) && gold >= companion.price;
+
+  /// A new companion comes along at once.
+  Progress adopt(Companion companion) {
+    if (!canAdopt(companion)) throw StateError('Cannot adopt $companion');
+    return copyWith(
+      gold: gold - companion.price,
+      companions: {...companions, companion},
+      companion: companion,
+    );
+  }
+
+  /// A sale at the market. The right change earns a tip and a drop of water.
+  Progress sell(Map<Good, int> goods, int price, {required bool right}) {
+    final sold = farm.sell(goods);
+    return copyWith(
+      gold: gold + price + (right ? Building.tipGold : 0),
+      farm: right ? sold.addWater() : sold,
+    );
+  }
+
   CastleProgress castle(String id) => castles[id] ?? const CastleProgress();
 
   /// Units open once the barracks stand.
@@ -243,8 +305,8 @@ class Progress {
   }
 
   /// Picks a ripe plant. The mill turns part of it into gold.
-  Progress pick(int bed) => copyWith(
-    farm: farm.pick(bed),
+  Progress pick(int bed, int now) => copyWith(
+    farm: farm.pick(bed, now),
     gold: gold + (buildings.contains(Building.mill) ? Building.millGold : 0),
   );
 
@@ -283,6 +345,7 @@ class Progress {
     units: units,
     dueTopics: dueTopics(castle.id, today),
     recent: recent,
+    companion: companion,
   );
 
   /// A single question on a foggy page, outside any battle.
@@ -307,6 +370,8 @@ class Progress {
     Set<int>? endingsSeen,
     bool? muted,
     Farm? farm,
+    Set<Companion>? companions,
+    Companion? companion,
   }) => Progress(
     grade: grade ?? this.grade,
     gold: gold ?? this.gold,
@@ -319,6 +384,8 @@ class Progress {
     endingsSeen: endingsSeen ?? this.endingsSeen,
     muted: muted ?? this.muted,
     farm: farm ?? this.farm,
+    companions: companions ?? this.companions,
+    companion: companion ?? this.companion,
   );
 
   /// Takes over a battle after an answer. Call it once per answer, because it
@@ -408,6 +475,8 @@ class Progress {
     'endings': [...endingsSeen],
     'muted': muted,
     'farm': farm.toJson(),
+    'companions': [for (final companion in companions) companion.name],
+    'companion': ?companion?.name,
   };
 }
 

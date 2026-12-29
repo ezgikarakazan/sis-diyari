@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
+import '../content/village_unlocks.dart';
 import '../domain/battle.dart';
 import 'conquest_map.dart';
 import 'duel_view.dart';
@@ -116,6 +117,15 @@ class _BattleScreenState extends State<BattleScreen>
       _to = target;
       _armyShown = _battle.army;
       final recruits = joined > 0 ? ' $joined köylü orduya katıldı!' : '';
+      // Only regions freed for the first time open something in the village.
+      final gifts = [
+        if (joined > 0)
+          for (final (regions, name) in giftsOf(_battle.castle))
+            if (regions == _battle.steps) name,
+      ];
+      final gift = gifts.isEmpty
+          ? ''
+          : ' Köyünde yeni bir yer açıldı: ${gifts.join(', ')}!';
       final learned = _battle.learnedTopic;
       _news = learned != null
           ? 'Bu konuyu artık biliyorsun: $learned. Kaybettiğin altınlar geri '
@@ -123,7 +133,7 @@ class _BattleScreenState extends State<BattleScreen>
           : _battle.atGate
           ? 'Kale kapısına vardık!$recruits Kapının ardından bir '
                 'fısıltı geliyor…'
-          : 'Muhafız dağıldı, bölge aydınlandı!$recruits';
+          : 'Muhafız dağıldı, bölge aydınlandı!$recruits$gift';
     });
     if (still) {
       setState(() => _march.value = 1);
@@ -176,6 +186,7 @@ class _BattleScreenState extends State<BattleScreen>
                     // Shields and gold are shown above the fight.
                     setState(() {});
                   },
+                  onUnitCalled: () => setState(() {}),
                   onWon: _celebrate,
                   onContinue: _afterSolution,
                 )
@@ -379,7 +390,10 @@ class _TopBar extends StatelessWidget {
                       i < battle.shields
                           ? Icons.shield_rounded
                           : Icons.shield_outlined,
-                      size: 26,
+                      // An extra shield must not push the row into the question.
+                      size: battle.shields > BattleRules.startingShields
+                          ? 21
+                          : 26,
                       color: i < battle.shields ? Palette.lamp : Palette.fog,
                     ),
                   ),

@@ -14,6 +14,9 @@ class ProgressStore extends ValueNotifier<Progress> {
   /// The current day. Tests replace it.
   int Function() today = () => dayNumber(DateTime.now());
 
+  /// Seconds since 1970, for the field. Tests replace it too.
+  int Function() seconds = () => DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
   void update(Progress Function(Progress now) change) => value = change(value);
 }
 

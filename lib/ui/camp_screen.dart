@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
 import '../content/castles.dart';
+import '../content/village_unlocks.dart';
 import '../data/progress_store.dart';
 import '../domain/battle.dart';
 import '../domain/progress.dart';
 import '../domain/question.dart';
+import '../domain/rank.dart';
 import 'battle_screen.dart';
 import 'battlefield.dart';
 import 'game_widgets.dart';
@@ -82,6 +84,7 @@ class _CampScreenState extends State<CampScreen> {
 
   Future<void> _march() async {
     final battle = _progress.startBattle(_castle, widget.store.today());
+    final rank = _progress.rank;
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
         builder: (_) => BattleScreen(
@@ -99,7 +102,8 @@ class _CampScreenState extends State<CampScreen> {
       // A victory leads on to the next foggy castle.
       if (battle.phase == BattlePhase.won) _index = _firstFoggy(_index);
     });
-    _endChapter();
+    if (_progress.rank != rank) await _promote(_progress.rank);
+    if (mounted) _endChapter();
   }
 
   bool get _allFreed => castles.every((c) => _progress.castle(c.id).freed);
@@ -132,15 +136,18 @@ class _CampScreenState extends State<CampScreen> {
       ),
     );
     if (index == null || !mounted) return;
+    if (index == LandMapScreen.village) return _openVillage();
     setState(() => _index = index);
     await _march();
   }
 
   Future<void> _openVillage() async {
-    await Navigator.of(context).push<void>(
+    final castle = await Navigator.of(context).push<int>(
       MaterialPageRoute(builder: (_) => VillageScreen(store: widget.store)),
     );
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() => _index = castle ?? _index);
+    if (castle != null) await _openLand();
   }
 
   Future<void> _restart() async {
@@ -241,6 +248,13 @@ class _CampScreenState extends State<CampScreen> {
             height: .33 * view.scale,
             flip: true,
           ),
+          if (_progress.companion case final companion?)
+            Placed(
+              Actor.of(companion),
+              foot: view.at(.30, .985),
+              height: .27 * view.scale,
+              phase: 1.3,
+            ),
         ],
       );
     },
@@ -268,6 +282,8 @@ class _CampScreenState extends State<CampScreen> {
           shadows: _shadow,
         ),
       ),
+      const SizedBox(height: 4),
+      _rank(),
       const SizedBox(height: 8),
       _place(Icons.map_rounded, 'Diyar haritası', _openLand),
       const SizedBox(height: 6),
@@ -300,6 +316,87 @@ class _CampScreenState extends State<CampScreen> {
     ],
   );
 
+  Widget _rank() {
+    final rank = _progress.rank;
+    final next = rank.next;
+    final left = next == null ? 0 : next.regions - _progress.regionsFreed;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(6, 2, 12, 2),
+      decoration: BoxDecoration(
+        color: const Color(0xD90D242B),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Palette.lamp, width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.military_tech_rounded,
+            size: 24,
+            color: Palette.lamp,
+          ),
+          const SizedBox(width: 3),
+          Flexible(
+            child: Text(
+              next == null
+                  ? 'Rütben: ${rank.label}'
+                  : '${rank.label}, $left bölge sonra ${next.label}',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _promote(Rank rank) async {
+    GameAudio.instance.play(Sfx.freed);
+    await showDialog<void>(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: SizedBox(
+          width: 420,
+          child: GamePanel(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(
+                    Icons.military_tech_rounded,
+                    size: 84,
+                    color: Palette.lamp,
+                  ),
+                  const Text(
+                    'Rütben yükseldi!',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  ),
+                  Text(
+                    rank.label,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 38,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                      color: Palette.lamp,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  GameButton.text(
+                    'Emret Komutanım!',
+                    onTap: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _changeGrade() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -316,9 +413,13 @@ class _CampScreenState extends State<CampScreen> {
   /// serve, a building to build or a page to clear.
   bool get _villageNews =>
       _progress.farm.crates > 0 ||
-      _progress.farm.beds.any((plant) => plant?.ripe ?? false) ||
+      _progress.farm.beds.any(
+        (plant) => plant?.isRipe(widget.store.seconds()) ?? false,
+      ) ||
       _progress.canServe ||
-      Building.values.any(_progress.canBuild) ||
+      Building.values.any(
+        (b) => _progress.canBuild(b) && isOpen(_progress, b),
+      ) ||
       _progress.buildings.contains(Building.library) &&
           _progress.pages.any((page) => page.due <= widget.store.today());
 

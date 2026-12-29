@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
 import '../domain/battle.dart';
+import '../domain/companion.dart';
 import '../domain/question.dart';
 import 'arrange_board.dart';
 import 'battlefield.dart';
@@ -24,6 +25,7 @@ class DuelView extends StatefulWidget {
     required this.onWon,
     required this.onContinue,
     this.onAnswered,
+    this.onUnitCalled,
     this.practice = false,
     this.scene,
     super.key,
@@ -47,6 +49,9 @@ class DuelView extends StatefulWidget {
 
   /// Called right after every answer.
   final ValueChanged<AnswerResult>? onAnswered;
+
+  /// Called when a unit has helped, which may add a shield.
+  final VoidCallback? onUnitCalled;
 
   @override
   State<DuelView> createState() => _DuelViewState();
@@ -552,6 +557,25 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
           ),
           height: .47 * view.scale,
         ),
+        if (_battle.companion case final companion? when !widget.practice)
+          Placed(
+            Actor.of(companion),
+            foot: view.at(
+              .285 -
+                  (1 - arrive) * .7 -
+                  shove * .04 +
+                  lean * .06 +
+                  run * .13 +
+                  leap * .27,
+              // The owl flies over the army, the fox runs in front of it.
+              (companion == Companion.owl ? .60 : .87) +
+                  run * .08 -
+                  hop * 1.3 -
+                  _jump * .08,
+            ),
+            height: (companion == Companion.owl ? .19 : .21) * view.scale,
+            phase: 1.3,
+          ),
       ],
     );
   }
@@ -895,10 +919,11 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     );
   }
 
-  void _call(Unit unit) => setState(() {
-    _battle.use(unit);
+  void _call(Unit unit) {
+    setState(() => _battle.use(unit));
     GameAudio.instance.play(unit == Unit.archer ? Sfx.arrow : Sfx.shield);
-  });
+    widget.onUnitCalled?.call();
+  }
 
   /// Keeps the pieces in place when the layout around the board changes.
   var _board = GlobalKey();

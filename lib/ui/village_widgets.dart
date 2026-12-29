@@ -53,9 +53,19 @@ class SheetPicture extends StatelessWidget {
 /// A bed of the field with whatever grows in it. The box is as wide as the bed
 /// and tall enough for a sunflower.
 class BedPicture extends StatelessWidget {
-  const BedPicture({required this.plant, required this.width, super.key});
+  const BedPicture({
+    required this.plant,
+    required this.stage,
+    required this.width,
+    this.open = true,
+    super.key,
+  });
 
   final Plant? plant;
+  final int stage;
+
+  /// Closed beds are pale and carry a lock.
+  final bool open;
   final double width;
 
   /// The height of the box, and where the soil lies in it.
@@ -81,8 +91,21 @@ class BedPicture extends StatelessWidget {
             child: Image.asset(
               'assets/images/soil.webp',
               excludeFromSemantics: true,
+              opacity: AlwaysStoppedAnimation(open ? 1 : .45),
             ),
           ),
+          if (!open)
+            Positioned(
+              left: 0,
+              width: width,
+              top: height * _soil - 13,
+              child: const Icon(
+                Icons.lock_rounded,
+                size: 26,
+                color: Palette.paper,
+                shadows: [Shadow(blurRadius: 6)],
+              ),
+            ),
           if (plant case final plant?)
             Positioned(
               left: (width - crop) / 2,
@@ -91,7 +114,7 @@ class BedPicture extends StatelessWidget {
               // The plants stand at 71% of their picture.
               top: height * _soil - crop * .71,
               child: TweenAnimationBuilder<double>(
-                key: ValueKey((plant.crop, plant.stage)),
+                key: ValueKey((plant.crop, stage)),
                 tween: Tween(begin: still ? 1 : .3, end: 1),
                 duration: Duration(milliseconds: still ? 0 : 900),
                 curve: Curves.elasticOut,
@@ -104,7 +127,7 @@ class BedPicture extends StatelessWidget {
                   'crops',
                   columns: 3,
                   rows: Crop.values.length,
-                  column: plant.stage,
+                  column: stage,
                   row: plant.crop.index,
                 ),
               ),
@@ -249,6 +272,44 @@ class BurstPainter extends CustomPainter {
   bool shouldRepaint(BurstPainter old) => true;
 }
 
+/// The time left until a plant is ripe.
+class CountdownChip extends StatelessWidget {
+  const CountdownChip(this.seconds, {super.key});
+
+  final int seconds;
+
+  static String text(int seconds) =>
+      '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+    decoration: BoxDecoration(
+      color: Palette.paper,
+      borderRadius: BorderRadius.circular(12),
+      boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 6)],
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.timer_rounded, size: 17, color: Palette.ink),
+        const SizedBox(width: 4),
+        Text(
+          text(seconds),
+          textScaler: TextScaler.noScaling,
+          style: const TextStyle(
+            fontSize: 17,
+            height: 1.2,
+            fontWeight: FontWeight.w800,
+            color: Palette.ink,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// A dark chip with an icon and a number.
 class CountChip extends StatelessWidget {
   const CountChip(this.icon, this.count, this.label, {super.key});
@@ -284,6 +345,144 @@ class CountChip extends StatelessWidget {
               color: Palette.lamp,
             ),
           ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Something in a scene that can be tapped, with a name for screen readers.
+class Tappable extends StatelessWidget {
+  const Tappable({
+    required this.label,
+    required this.onTap,
+    required this.child,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    enabled: onTap != null,
+    excludeSemantics: true,
+    onTap: onTap,
+    child: MouseRegion(
+      cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// A small sign with a name or a price.
+class SignTag extends StatelessWidget {
+  const SignTag(this.text, {this.icon, this.bright = false, super.key});
+
+  final String text;
+  final IconData? icon;
+  final bool bright;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+    decoration: BoxDecoration(
+      color: bright ? Palette.lamp : const Color(0xE00D242B),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 15, color: bright ? Palette.ink : Palette.paper),
+          const SizedBox(width: 4),
+        ],
+        Text(
+          text,
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(
+            fontSize: 14,
+            height: 1.3,
+            fontWeight: FontWeight.w800,
+            color: bright ? Palette.ink : Palette.paper,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The picture of a product.
+class GoodPicture extends StatelessWidget {
+  const GoodPicture(this.good, {super.key});
+
+  final Good good;
+
+  @override
+  Widget build(BuildContext context) =>
+      SheetPicture('goods', columns: Good.values.length, column: good.index);
+}
+
+/// What is on the shelf.
+class Shelf extends StatelessWidget {
+  const Shelf({required this.farm, required this.height, super.key});
+
+  final Farm farm;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xD90D242B),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0x66FFC145), width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final good in Good.values)
+            Semantics(
+              label: '${good.label}, ${farm.goodsOf(good)} tane',
+              excludeSemantics: true,
+              child: SizedBox(
+                width: height * .85,
+                height: height - 8,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      right: 8,
+                      child: Opacity(
+                        opacity: farm.goodsOf(good) == 0 ? .35 : 1,
+                        child: Center(
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            child: GoodPicture(good),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 2,
+                      child: SignTag(
+                        '${farm.goodsOf(good)}',
+                        bright: farm.goodsOf(good) > 0,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     ),

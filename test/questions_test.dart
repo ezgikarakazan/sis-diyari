@@ -231,6 +231,22 @@ void main() {
     );
   }
 
+  test('a part of the road that was travelled takes the object suffix', () {
+    final random = Random(1);
+    final suffix = RegExp(r'\d+/\d+’(\S+)');
+    for (final id in ['sum-medium', 'sum-hard']) {
+      final template = fractionCastle.templates.firstWhere((t) => t.id == id);
+      for (var i = 0; i < 200; i++) {
+        final scene = template.build(random).scene;
+        final found = [for (final m in suffix.allMatches(scene)) m[1]!];
+        expect(found, hasLength(2), reason: scene);
+        for (final ending in found) {
+          expect(ending, matches(r'^s?(ini|ını|unu|ünü)$'), reason: scene);
+        }
+      }
+    }
+  });
+
   test('the fraction gate has a single solution', () {
     for (var seed = 0; seed < 1000; seed++) {
       final q = fractionCastle.riddle(Random(seed));

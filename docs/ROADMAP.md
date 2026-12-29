@@ -6,8 +6,9 @@ an item in the same pull request that finishes it.
 
 ## Game rules that must not change
 
-- The field never withers and never waits for the clock, so nothing calls the
-  child back to the game.
+- The field never withers, and correct answers always beat waiting: plants ripen
+  in five minutes, or at once with two drops of water. No messages call the child
+  back to the game.
 - No time pressure, no chat, no ads, no purchases and no personal data.
 - Mistakes teach: a hint and a second try first, then a short solution.
 - Soldiers and freed land are never taken away. A wrong answer costs 1 gold and
@@ -58,15 +59,42 @@ an item in the same pull request that finishes it.
 15. [x] Fights by hand: the player pushes the army and wipes the fog away
 16. [x] A village with a canteen and a mill, a field to sow, water and pick, jobs
     for gold, and a plane that brings seeds
+17. [x] Regions on the land map open beds and buildings in the village
+18. [x] Fixes from the last full playthrough: the extra shield shows at once,
+    and two maths texts have the right Turkish endings
+19. [x] A farm with animals bought with gold, a market where change is counted
+    out in coins, two companions and ranks
 
 ## To do
 
-Nothing is left that can be built without the answers below. Fix bugs that come
-out of them first.
+The owner has asked for all of these. Take them in this order, one or two at a
+time, each finished and tested before the next. Pictures of buildings and animals
+are rendered in the style of the ones that are there.
+
+1. [ ] Dressing the commander: cloak, banner and lantern colours, bought with
+   gold
+2. [ ] A badge book: for example 100 right answers, the first harvest, the first
+   sale
+3. [ ] Decorations for the village: a fountain, flowers, flags and a park
+4. [ ] A bakery: bread from wheat, with recipe amounts as fraction questions
+5. [ ] Buildings with three levels
+6. [ ] A parents' page behind a simple lock: which topics go well and which need
+   work, kept on the device only
+7. [ ] Büyük Kuşatma: a mixed practice exam that ends with the topics to work on
+8. [ ] A word book with the idioms and words that were learned
+9. [ ] Questions read aloud with the device's own voice
+10. [ ] New units: a rider, a healer and an engineer
+11. [ ] A giant with moves of its own at the end of every castle
+12. [ ] Hidden chests with riddles on the land map
+13. [ ] A school where the player explains a topic to village children
+14. [ ] Two players on one device, taking turns
+
+Nothing is sold in the game before the owner decides on it. If that happens, it
+stays on the parents' page: never gold, soldiers, water or shorter waiting.
 
 ## Needs a person
 
-- [ ] Teacher approval of all questions, years 5 to 8
+- [ ] Teacher approval of all questions, years 5 to 8, and of the market sums
 - [ ] A test on real phones, including an older one
 - [ ] Terms of use for the generated pictures, and the final licence choice
 - [ ] Pictures for the bridge engineer, Kesir Köprüsü and Sözvadi
@@ -80,3 +108,4 @@ Only after the trial shows what children enjoy.
 - Işıkgöl, Kervanyolu and Uzak Liman, already waiting on the land map
 - The Unutturan looks for his own name, as the ending promises
 - Science and social studies castles
+- A class mode, where a teacher picks the topics
