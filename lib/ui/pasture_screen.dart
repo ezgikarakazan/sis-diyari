@@ -84,7 +84,7 @@ class _PastureScreenState extends State<PastureScreen>
       return;
     }
     if (pen.isReady(now)) {
-      _change((farm) => farm.collect(animal, now));
+      widget.store.update((progress) => progress.collect(animal, now));
       GameAudio.instance.play(Sfx.region);
       setState(() {
         _burst(at, Palette.lamp);

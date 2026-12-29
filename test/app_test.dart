@@ -10,11 +10,15 @@ import 'package:sis_diyari/data/progress_store.dart';
 import 'package:sis_diyari/domain/battle.dart';
 import 'package:sis_diyari/domain/companion.dart';
 import 'package:sis_diyari/domain/farm.dart';
+import 'package:sis_diyari/domain/medal.dart';
 import 'package:sis_diyari/domain/progress.dart';
 import 'package:sis_diyari/domain/question.dart';
+import 'package:sis_diyari/domain/ware.dart';
 import 'package:sis_diyari/main.dart';
 import 'package:sis_diyari/ui/arrange_board.dart';
 import 'package:sis_diyari/ui/battle_screen.dart';
+import 'package:sis_diyari/ui/game_widgets.dart';
+import 'package:sis_diyari/ui/commander_picture.dart';
 import 'package:sis_diyari/ui/duel_view.dart';
 import 'package:sis_diyari/ui/theme.dart';
 import 'package:sis_diyari/ui/village_screen.dart';
@@ -53,17 +57,16 @@ Future<void> reply(
   bool right = true,
 }) async {
   final q = battle.question!;
+  // The counters at the top may show the same number as an answer.
+  Finder option(String text) =>
+      find.descendant(of: find.byType(GameButton), matching: find.text(text));
   if (!q.arranged) {
-    await tapOn(
-      tester,
-      find.text(
-        right
-            ? q.answer
-            : q.choices.firstWhere(
-                (c) => c != q.answer && !battle.wrongChoices.contains(c),
-              ),
-      ),
-    );
+    final choice = right
+        ? q.answer
+        : q.choices.firstWhere(
+            (c) => c != q.answer && !battle.wrongChoices.contains(c),
+          );
+    await tapOn(tester, option(choice));
     return;
   }
   var pieces = q.answer.split(Question.separator);
@@ -724,6 +727,102 @@ void main() {
     await tapOn(tester, find.text('Emret Komutanım!'));
     expect(find.text('Onbaşı, 3 bölge sonra Çavuş'), findsOneWidget);
   });
+
+  testWidgets('clothes are tried on, bought and worn', (tester) async {
+    stopMotion(tester);
+    phone(tester, size: const Size(844, 390));
+    final store = ProgressStore(
+      const Progress(grade: 5, gold: 100, storySeen: true),
+    );
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    await tapOn(tester, find.byTooltip('Komutanı giydir'));
+    await tapOn(tester, find.bySemanticsLabel('Pelerin: Mor, 60 altın'));
+    expect(store.value.worn, isEmpty);
+    await tapOn(tester, find.text('60 altına al'));
+    expect(store.value.gold, 40);
+    await tapOn(tester, find.bySemanticsLabel('Sancak: Turkuaz, 40 altın'));
+    await tapOn(tester, find.text('40 altına al'));
+    expect(store.value.worn, {Ware.cloakPurple, Ware.bannerTeal});
+    expect(CommanderPicture.worn.value, store.value.worn);
+    await tapOn(tester, find.bySemanticsLabel('Pelerin: İlk günkü'));
+    expect(store.value.worn, {Ware.bannerTeal});
+  });
+
+  testWidgets('new badges are marked until the book was opened', (
+    tester,
+  ) async {
+    stopMotion(tester);
+    phone(tester, size: const Size(844, 390));
+    final store = ProgressStore(
+      const Progress(
+        grade: 5,
+        gold: 100,
+        storySeen: true,
+        counts: {Count.right: 12, Count.picked: 1},
+      ),
+    );
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    expect(store.value.newMedals, {Medal.spark, Medal.harvest});
+    await tapOn(tester, find.byTooltip('Rozet defteri'));
+    expect(find.text('Rozet defteri: 2 / 14'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('100 doğru.*12 / 100')), findsOne);
+    expect(store.value.newMedals, isEmpty);
+  });
+
+  testWidgets('the village is decorated', (tester) async {
+    stopMotion(tester);
+    phone(tester, size: const Size(844, 390));
+    final store = ProgressStore(
+      const Progress(grade: 5, gold: 100, storySeen: true),
+    );
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    await tapOn(tester, find.text('Köyüm'));
+    await tapOn(tester, find.text('Süsle'));
+    await tapOn(tester, find.bySemanticsLabel('Çeşme, 100 altın'));
+    expect(store.value.wares, {Ware.fountain});
+    expect(store.value.gold, 0);
+  });
+
+  for (final grade in Progress.grades) {
+    testWidgets('year $grade: an exam fills the parents page', (tester) async {
+      stopMotion(tester);
+      phone(tester, size: const Size(844, 390));
+      final store = ProgressStore(
+        Progress(grade: grade, gold: 1, storySeen: true),
+      );
+      await tester.pumpWidget(SisDiyariApp(store: store));
+      await tapOn(tester, find.text('Büyük Kuşatma'));
+      final topics = <String>{};
+      for (var i = 0; i < 12; i++) {
+        final battle = tester.widget<DuelView>(find.byType(DuelView)).battle;
+        topics.add('${battle.castle.id}|${battle.topic}');
+        // The first is right at the second try, the second is missed.
+        if (i < 2) await reply(tester, battle, right: false);
+        if (i == 1) {
+          await reply(tester, battle, right: false);
+          await tapOn(tester, find.text('Anladım'));
+        } else {
+          await reply(tester, battle);
+        }
+      }
+      expect(topics, hasLength(12));
+      expect(find.text('12 soruda 10 doğru'), findsOneWidget);
+      expect(store.value.gold, 1 + 10 * BattleRules.examGold);
+      await tapOn(tester, find.text('Kampa dön'));
+
+      await tapOn(tester, find.text('Veliler için'));
+      final button = await tester.startGesture(
+        tester.getCenter(find.text('Basılı tutun')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 3100));
+      await button.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Veli raporu, $grade. sınıf'), findsOneWidget);
+      expect(find.textContaining('12 sorunun 10 tanesi'), findsOneWidget);
+      expect(find.textContaining('10/12'), findsOneWidget);
+    });
+  }
 
   testWidgets('a village job pays gold, water and a crate', (tester) async {
     stopMotion(tester);

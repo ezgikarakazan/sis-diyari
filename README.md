@@ -83,6 +83,12 @@ Between battles:
 - A fox or an owl can come along. The fox finds gold in freed regions, and with
   the owl the first mistake in a question costs nothing.
 - Freed regions also raise the player's rank, from private to general.
+- Gold also buys cloaks and banners for the commander and decorations for the
+  village. A badge book keeps track of what was achieved.
+- Büyük Kuşatma is an exam with one question on every topic. Each answer that is
+  right at the first try knocks a stone out of the wall.
+- A parents' page shows which topics go well and which need work. It counts first
+  tries only, and everything stays on the device.
 - The canteen turns the harvest into meals, and villagers who have eaten join the
   army. The mill turns it into gold as well.
 - A missed topic returns the next day and again two days later, in battle or in
@@ -123,7 +129,7 @@ the same picture, larger.
 | `lib/data` | Saving and loading progress |
 | `lib/content` | Castles and question templates |
 | `lib/audio` | Music and sound effects. Silent in tests |
-| `lib/ui` | Screens. `world.dart` draws light, fog and characters, `conquest_map.dart` a castle's map, `land_map_screen.dart` the whole land, `village_screen.dart` the village, field and plane, `job_screen.dart` the village jobs, `pasture_screen.dart` the farm and companions, `market_screen.dart` the market, `duel_view.dart` the question and charge, `arrange_board.dart` matching and ordering, `battlefield.dart` the army and fog creatures |
+| `lib/ui` | Screens. `world.dart` draws light, fog and characters, `conquest_map.dart` a castle's map, `land_map_screen.dart` the whole land, `village_screen.dart` the village, field and plane, `job_screen.dart` the village jobs, `pasture_screen.dart` the farm and companions, `market_screen.dart` the market, `exam_screen.dart` the exam, `report_screen.dart` the parents' page, `duel_view.dart` the question and charge, `arrange_board.dart` matching and ordering, `battlefield.dart` the army and fog creatures |
 | `tool` | Scripts that generate the pictures and sounds |
 
 Questions are templates that produce new numbers every time, not fixed text.

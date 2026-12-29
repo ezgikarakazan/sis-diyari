@@ -8,8 +8,10 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 import 'package:sis_diyari/content/fraction_castle.dart';
 import 'package:sis_diyari/data/progress_store.dart';
 import 'package:sis_diyari/domain/battle.dart';
+import 'package:sis_diyari/domain/medal.dart';
 import 'package:sis_diyari/domain/progress.dart';
 import 'package:sis_diyari/domain/question.dart';
+import 'package:sis_diyari/domain/ware.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,6 +46,48 @@ void main() {
     expect((reopened.storySeen, reopened.muted), (true, true));
     final castle = reopened.castle(fractionCastle.id);
     expect((castle.securedRegions, castle.bestStars), (9, 2));
+  });
+
+  test('clothes, counts, topics, exams and badges are saved', () {
+    var progress = const Progress(grade: 6, gold: 500)
+        .get(Ware.cloakRed)
+        .get(Ware.bannerRed)
+        .get(Ware.fountain)
+        .get(Ware.cloakBlue)
+        .finishExam(9, 12, 20)
+        .copyWith(medalsSeen: {Medal.siege});
+    expect(progress.worn, {Ware.bannerRed, Ware.cloakBlue});
+
+    // A slip counts as asked but not as right, the second try not at all.
+    final battle = progress.startExamQuestion(
+      fractionCastle,
+      fractionCastle.templates.first.topic,
+    )..choose(Difficulty.easy);
+    final wrong = battle.question!.choices.firstWhere(
+      (c) => c != battle.question!.answer,
+    );
+    for (final answer in [wrong, battle.question!.answer]) {
+      progress = progress.afterAnswer(
+        battle,
+        battle.answer(answer),
+        20,
+        practice: true,
+      );
+    }
+    final record = progress.topic(fractionCastle.id, battle.topic!);
+    expect((record.right, record.asked), (0, 1));
+    expect(progress.countOf(Count.right), 1);
+
+    final again = Progress.fromJson(
+      jsonDecode(jsonEncode(progress.toJson())) as Map<String, Object?>,
+    );
+    expect(again.toJson(), progress.toJson());
+    expect(again.exams.single.right, 9);
+
+    for (var i = 0; i < 30; i++) {
+      progress = progress.finishExam(1, 12, 21);
+    }
+    expect(progress.exams, hasLength(20));
   });
 
   test('unreadable data starts a new game and is set aside', () async {

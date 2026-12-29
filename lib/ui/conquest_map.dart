@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'commander_picture.dart';
 import 'game_widgets.dart';
 import 'map_data.dart';
 import 'sprites.dart';
@@ -273,7 +274,9 @@ class _ConquestMapState extends State<ConquestMap>
             child: Transform.rotate(
               angle: tilt,
               alignment: Alignment.bottomCenter,
-              child: _image(name, opacity),
+              child: name == 'commander'
+                  ? CommanderPicture(opacity: opacity)
+                  : _image(name, opacity),
             ),
           ),
         ),
