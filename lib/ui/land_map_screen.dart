@@ -251,7 +251,7 @@ class _LandMapScreenState extends State<LandMapScreen>
     final built = [
       for (final building in Building.values)
         if (widget.progress.buildings.contains(building)) building,
-    ];
+    ].take(4).toList();
     return Positioned(
       left: _data.centers[0].dx * s.width - size * 1.1,
       top: _data.centers[0].dy * s.height - size * .95,

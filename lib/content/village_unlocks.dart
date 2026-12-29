@@ -32,6 +32,7 @@ Unlock? unlockOf(Building building) => switch (building) {
   Building.barracks => const Unlock(0, 2),
   Building.canteen => const Unlock(1, 2),
   Building.mill => const Unlock(2, 2),
+  Building.market => const Unlock(3, 2),
 };
 
 /// The first two beds are open, each castle opens one more.

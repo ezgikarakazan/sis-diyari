@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../domain/companion.dart';
 import 'sprites.dart';
 import 'theme.dart';
 
@@ -16,7 +17,9 @@ enum Actor {
   crow('crow', 711 / 881),
   commander('commander', 556 / 929, lantern: Offset(.377, .537)),
   foggy('foggy', 846 / 816),
-  keeper('keeper', 794 / 926);
+  keeper('keeper', 794 / 926),
+  fox('fox', 423 / 480),
+  owl('owl', 283 / 396);
 
   const Actor(this.file, this.aspect, {this.lantern});
 
@@ -27,6 +30,11 @@ enum Actor {
   final Offset? lantern;
 
   String get asset => 'assets/images/$file.webp';
+
+  static Actor of(Companion companion) => switch (companion) {
+    Companion.fox => fox,
+    Companion.owl => owl,
+  };
 }
 
 /// Where a character stands. [foot] is the foot position in the world.
@@ -238,6 +246,13 @@ class _WorldState extends State<World> with SingleTickerProviderStateMixin {
         sin(beat * 29) * .05,
         cos(beat * 58) * .03,
       ),
+      Actor.fox => (
+        sin(beat * 27).abs() * .03,
+        sin(beat * 19) * .03,
+        sin(beat * 27) * .015,
+      ),
+      // The owl hovers.
+      Actor.owl => (.55 + sin(beat * 21) * .10, sin(beat * 17) * .06, 0),
       Actor.keeper => (.03 + sin(beat * 11) * .02, sin(beat * 7) * .015, 0),
     };
     final left = p.foot.dx * s.width - w / 2;

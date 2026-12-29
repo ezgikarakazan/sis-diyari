@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'companion.dart';
 import 'question.dart';
 
 /// Game balance is tuned here.
@@ -96,6 +97,7 @@ class Battle {
     Set<Unit> units = const {},
     List<String> dueTopics = const [],
     List<bool> recent = const [],
+    this.companion,
     Random? random,
   }) : _gold = gold,
        // ignore: prefer_initializing_formals
@@ -117,6 +119,9 @@ class Battle {
   }
 
   final Castle castle;
+
+  /// The animal at the commander's side, who helps a little.
+  final Companion? companion;
   final Random _random;
   final int _startGold;
   final Set<Unit> _allUnits;
@@ -254,7 +259,9 @@ class Battle {
       return AnswerResult.correct;
     }
 
-    _gold = max(0, _gold - BattleRules.wrongAnswerGold);
+    if (companion != Companion.owl || _wrongChoices.isNotEmpty) {
+      _gold = max(0, _gold - BattleRules.wrongAnswerGold);
+    }
     _wrongChoices.add(choice);
     if (_wrongChoices.length == 1) return AnswerResult.hint;
 
@@ -325,6 +332,7 @@ class Battle {
     _steps++;
     _hits = 0;
     _gold += BattleRules.regionGold;
+    if (companion == Companion.fox) _gold += Companion.foxGold;
     _rest();
     if (_steps > _secured) {
       _army += BattleRules.recruitsPerRegion;

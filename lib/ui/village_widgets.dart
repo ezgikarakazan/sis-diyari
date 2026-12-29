@@ -350,3 +350,141 @@ class CountChip extends StatelessWidget {
     ),
   );
 }
+
+/// Something in a scene that can be tapped, with a name for screen readers.
+class Tappable extends StatelessWidget {
+  const Tappable({
+    required this.label,
+    required this.onTap,
+    required this.child,
+    super.key,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    enabled: onTap != null,
+    excludeSemantics: true,
+    onTap: onTap,
+    child: MouseRegion(
+      cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: child,
+      ),
+    ),
+  );
+}
+
+/// A small sign with a name or a price.
+class SignTag extends StatelessWidget {
+  const SignTag(this.text, {this.icon, this.bright = false, super.key});
+
+  final String text;
+  final IconData? icon;
+  final bool bright;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+    decoration: BoxDecoration(
+      color: bright ? Palette.lamp : const Color(0xE00D242B),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 15, color: bright ? Palette.ink : Palette.paper),
+          const SizedBox(width: 4),
+        ],
+        Text(
+          text,
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(
+            fontSize: 14,
+            height: 1.3,
+            fontWeight: FontWeight.w800,
+            color: bright ? Palette.ink : Palette.paper,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The picture of a product.
+class GoodPicture extends StatelessWidget {
+  const GoodPicture(this.good, {super.key});
+
+  final Good good;
+
+  @override
+  Widget build(BuildContext context) =>
+      SheetPicture('goods', columns: Good.values.length, column: good.index);
+}
+
+/// What is on the shelf.
+class Shelf extends StatelessWidget {
+  const Shelf({required this.farm, required this.height, super.key});
+
+  final Farm farm;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xD90D242B),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0x66FFC145), width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final good in Good.values)
+            Semantics(
+              label: '${good.label}, ${farm.goodsOf(good)} tane',
+              excludeSemantics: true,
+              child: SizedBox(
+                width: height * .85,
+                height: height - 8,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      right: 8,
+                      child: Opacity(
+                        opacity: farm.goodsOf(good) == 0 ? .35 : 1,
+                        child: Center(
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            child: GoodPicture(good),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 2,
+                      child: SignTag(
+                        '${farm.goodsOf(good)}',
+                        bright: farm.goodsOf(good) > 0,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+}

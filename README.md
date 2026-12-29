@@ -16,6 +16,10 @@ Turkish.
 | --- | --- | --- |
 | ![The land map with four castles and three regions still under fog](docs/land.jpg) | ![Four numbers placed in order](docs/order.jpg) | ![The village: a plane drops seeds over the buildings and the field](docs/village.jpg) |
 
+| The farm |
+| --- |
+| ![The farm: animals in their pens, the market, a fox and an owl](docs/farm.jpg) |
+
 ## What you can play today
 
 The first chapter is complete for four school years. The first screen asks which
@@ -72,6 +76,13 @@ Between battles:
   drops ripen a plant at once. Nothing withers.
 - Freed regions open new beds and buildings, so the village grows with the land
   map.
+- On the farm next door, chickens, sheep and bees are bought with gold. They eat
+  what the field gives, and give eggs, wool and honey.
+- At the market customers buy the goods, and the player counts out their change in
+  coins. Year 6 gets prices for several, years 7 and 8 get discounts.
+- A fox or an owl can come along. The fox finds gold in freed regions, and with
+  the owl the first mistake in a question costs nothing.
+- Freed regions also raise the player's rank, from private to general.
 - The canteen turns the harvest into meals, and villagers who have eaten join the
   army. The mill turns it into gold as well.
 - A missed topic returns the next day and again two days later, in battle or in
@@ -112,7 +123,7 @@ the same picture, larger.
 | `lib/data` | Saving and loading progress |
 | `lib/content` | Castles and question templates |
 | `lib/audio` | Music and sound effects. Silent in tests |
-| `lib/ui` | Screens. `world.dart` draws light, fog and characters, `conquest_map.dart` a castle's map, `land_map_screen.dart` the whole land, `village_screen.dart` the village, field and plane, `job_screen.dart` the village jobs, `duel_view.dart` the question and charge, `arrange_board.dart` matching and ordering, `battlefield.dart` the army and fog creatures |
+| `lib/ui` | Screens. `world.dart` draws light, fog and characters, `conquest_map.dart` a castle's map, `land_map_screen.dart` the whole land, `village_screen.dart` the village, field and plane, `job_screen.dart` the village jobs, `pasture_screen.dart` the farm and companions, `market_screen.dart` the market, `duel_view.dart` the question and charge, `arrange_board.dart` matching and ordering, `battlefield.dart` the army and fog creatures |
 | `tool` | Scripts that generate the pictures and sounds |
 
 Questions are templates that produce new numbers every time, not fixed text.

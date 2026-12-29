@@ -8,6 +8,7 @@ import 'package:sis_diyari/content/fraction_castle.dart';
 import 'package:sis_diyari/content/word_castle.dart';
 import 'package:sis_diyari/data/progress_store.dart';
 import 'package:sis_diyari/domain/battle.dart';
+import 'package:sis_diyari/domain/companion.dart';
 import 'package:sis_diyari/domain/farm.dart';
 import 'package:sis_diyari/domain/progress.dart';
 import 'package:sis_diyari/domain/question.dart';
@@ -627,6 +628,103 @@ void main() {
     expect(find.bySemanticsLabel('Değirmen, kilitli'), findsOneWidget);
   });
 
+  testWidgets('animals are bought, fed and sold at the market', (tester) async {
+    stopMotion(tester);
+    phone(tester, size: const Size(844, 390));
+    final store = ProgressStore(
+      const Progress(
+        grade: 5,
+        gold: 200,
+        storySeen: true,
+        buildings: {Building.market},
+        farm: Farm(crates: 0, goods: {Good.wheat: 1}),
+      ),
+    );
+    var now = 9000;
+    store.seconds = () => now;
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    await tapOn(tester, find.text('Köyüm'));
+    await tapOn(tester, find.text('Çiftlik'));
+
+    await tapOn(tester, find.bySemanticsLabel('Tavuk, 40 altın'));
+    await tapOn(tester, find.text('40 altına al'));
+    await tapOn(tester, find.byTooltip('Tavuk al'));
+    await tapOn(tester, find.text('40 altına al'));
+    expect(store.value.gold, 120);
+    await tapOn(tester, find.bySemanticsLabel('Tavuk, acıktı'));
+    expect(store.value.farm.goodsOf(Good.wheat), 0);
+    now += Plant.growSeconds;
+    await tester.pump(const Duration(seconds: 1));
+    await tapOn(tester, find.bySemanticsLabel('Tavuk, Yumurta hazır'));
+    expect(store.value.farm.goodsOf(Good.egg), 2);
+
+    // Give the change in coins: first too little, then right.
+    await tapOn(tester, find.bySemanticsLabel('Pazar yeri'));
+    await tapOn(tester, find.bySemanticsLabel('1 altın ekle'));
+    final text = tester.widget<Text>(find.textContaining('Müşteri')).data!;
+    final eggs = int.parse(RegExp(r'Müşteri (\d+)').firstMatch(text)![1]!);
+    final paid = int.parse(
+      RegExp(r'alıyor, (\d+) altın').firstMatch(text)![1]!,
+    );
+    await tapOn(tester, find.text('Ver'));
+    expect(find.textContaining('Bir hakkın daha var'), findsOneWidget);
+    await tapOn(tester, find.bySemanticsLabel('1 altını geri al'));
+    var left = paid - eggs * Good.egg.price;
+    for (final coin in [50, 20, 10, 5, 1]) {
+      for (; left >= coin; left -= coin) {
+        await tapOn(tester, find.bySemanticsLabel('$coin altın ekle'));
+      }
+    }
+    await tapOn(tester, find.text('Ver'));
+    expect(find.textContaining('Satış tamam'), findsOneWidget);
+    expect(store.value.gold, 120 + eggs * Good.egg.price);
+    expect(store.value.farm.goodsOf(Good.egg), 2 - eggs);
+  });
+
+  testWidgets('a companion joins, and a new rank is celebrated', (
+    tester,
+  ) async {
+    stopMotion(tester);
+    phone(tester, size: const Size(844, 390));
+    final store = ProgressStore(
+      Progress(
+        grade: 5,
+        gold: 150,
+        storySeen: true,
+        castles: {
+          fractionCastle.id: const CastleProgress(
+            securedRegions: 1,
+            siege: Siege(regions: 1, hits: 14),
+          ),
+        },
+      ),
+    );
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    expect(find.text('Er, 1 bölge sonra Onbaşı'), findsOneWidget);
+    await tapOn(tester, find.text('Köyüm'));
+    await tapOn(tester, find.text('Çiftlik'));
+    await tapOn(tester, find.bySemanticsLabel('Tilki Kıvılcım, 150 altın'));
+    await tapOn(tester, find.text('150 altına al'));
+    expect(store.value.companion, Companion.fox);
+    await tapOn(tester, find.byTooltip('Köye dön'));
+    await tapOn(tester, find.byTooltip('Kampa dön'));
+
+    await tapOn(tester, find.text('Kuşatmaya devam'));
+    final battle = tester
+        .widget<BattleScreen>(find.byType(BattleScreen))
+        .battle;
+    await choose(tester, 'Kolay');
+    await reply(tester, battle);
+    expect(
+      store.value.gold,
+      Difficulty.easy.gold + BattleRules.regionGold + Companion.foxGold,
+    );
+    await tapOn(tester, find.byTooltip('Kampa dön'));
+    expect(find.text('Rütben yükseldi!'), findsOneWidget);
+    await tapOn(tester, find.text('Emret Komutanım!'));
+    expect(find.text('Onbaşı, 3 bölge sonra Çavuş'), findsOneWidget);
+  });
+
   testWidgets('a village job pays gold, water and a crate', (tester) async {
     stopMotion(tester);
     phone(tester, size: const Size(844, 390));
@@ -723,6 +821,8 @@ void main() {
         expect(find.text('${castle.name} kurtuldu!'), findsOneWidget);
         expect(battle.stars, 3);
         await tapOn(tester, find.text('Kampa dön'));
+        // Every castle is worth a new rank.
+        await tapOn(tester, find.text('Emret Komutanım!'));
       }
 
       expect(find.textContaining('Dört kalenin kandilleri'), findsOneWidget);

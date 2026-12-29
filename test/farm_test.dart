@@ -80,7 +80,7 @@ void main() {
   test('the farm survives saving, and odd values do no harm', () {
     final farm = const Farm(
       water: 3,
-      food: 5,
+      goods: {Good.egg: 5},
       crates: 2,
     ).openCrate().sow(4, Crop.carrot, 1000).pour(4, 1000);
     final again = Farm.fromJson(

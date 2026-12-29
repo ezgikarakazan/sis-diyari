@@ -12,6 +12,7 @@ import '../domain/farm.dart';
 import '../domain/progress.dart';
 import 'game_widgets.dart';
 import 'job_screen.dart';
+import 'pasture_screen.dart';
 import 'practice_screen.dart';
 import 'theme.dart';
 import 'village_widgets.dart';
@@ -286,6 +287,7 @@ class _VillageScreenState extends State<VillageScreen>
           'Yemekhane açıldı! ${Building.mealFood} yiyecek toplayınca halka '
               'sofra kurarız.',
         Building.mill => 'Değirmen dönüyor! Artık ekinler altın da getirir.',
+        Building.market => '',
       };
     });
   }
@@ -348,7 +350,10 @@ class _VillageScreenState extends State<VillageScreen>
         ? 'Ekinler büyüyor. Her doğru cevap su kazandırır, su da onları '
               'hızlandırır.'
         : Building.values.any(
-            (b) => _progress.canBuild(b) && isOpen(_progress, b),
+            (b) =>
+                b != Building.market &&
+                _progress.canBuild(b) &&
+                isOpen(_progress, b),
           )
         ? 'Altınımız birikti. Yeni bir bina kuralım mı?'
         : 'Panodaki köy işlerini yapalım. Hem altın hem tohum kazanırız!';
@@ -469,6 +474,13 @@ class _VillageScreenState extends State<VillageScreen>
           height: tray,
           child: _tray(tray),
         ),
+        Positioned(
+          right: 10,
+          bottom: 4,
+          width: min(150, w * .15),
+          height: tray - 4,
+          child: _pastureSign(),
+        ),
         SafeArea(
           minimum: const EdgeInsets.fromLTRB(12, 8, 12, 0),
           child: Align(alignment: Alignment.topCenter, child: _hud()),
@@ -478,6 +490,47 @@ class _VillageScreenState extends State<VillageScreen>
         if (_carried case final tool?) _inHand(tool, bed),
       ],
     );
+  }
+
+  Widget _pastureSign() => Badge(
+    isLabelVisible: _pastureNews,
+    smallSize: 15,
+    backgroundColor: Palette.brick,
+    child: GameButton(
+      onTap: _openPasture,
+      color: const Color(0xFF2F7F86),
+      ink: Colors.white,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: const FittedBox(
+        child: Row(
+          children: [
+            Text(
+              'Çiftlik',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+            ),
+            Icon(Icons.chevron_right_rounded, size: 26),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  /// Animals that are hungry or have something to give.
+  bool get _pastureNews =>
+      _progress.canBuild(Building.market) &&
+          isOpen(_progress, Building.market) ||
+      Animal.values.any(
+        (animal) =>
+            _farm.canFeed(animal) || _farm.pen(animal).isReady(_seconds),
+      );
+
+  Future<void> _openPasture() async {
+    final castle = await Navigator.of(context).push<int>(
+      MaterialPageRoute(builder: (_) => PastureScreen(store: widget.store)),
+    );
+    if (!mounted) return;
+    if (castle != null) return Navigator.of(context).pop(castle);
+    setState(() => _news = null);
   }
 
   Widget _hud() => Row(
@@ -511,21 +564,7 @@ class _VillageScreenState extends State<VillageScreen>
     required String label,
     required VoidCallback? onTap,
     required Widget child,
-  }) => Semantics(
-    button: true,
-    label: label,
-    enabled: onTap != null,
-    excludeSemantics: true,
-    onTap: onTap,
-    child: MouseRegion(
-      cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: child,
-      ),
-    ),
-  );
+  }) => Tappable(label: label, onTap: onTap, child: child);
 
   Widget _house(Building building) {
     final built = _progress.buildings.contains(building);
@@ -596,32 +635,8 @@ class _VillageScreenState extends State<VillageScreen>
     );
   }
 
-  Widget _tag(String text, {IconData? icon, bool bright = false}) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-    decoration: BoxDecoration(
-      color: bright ? Palette.lamp : const Color(0xE00D242B),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (icon != null) ...[
-          Icon(icon, size: 15, color: bright ? Palette.ink : Palette.paper),
-          const SizedBox(width: 4),
-        ],
-        Text(
-          text,
-          textScaler: TextScaler.noScaling,
-          style: TextStyle(
-            fontSize: 14,
-            height: 1.3,
-            fontWeight: FontWeight.w800,
-            color: bright ? Palette.ink : Palette.paper,
-          ),
-        ),
-      ],
-    ),
-  );
+  Widget _tag(String text, {IconData? icon, bool bright = false}) =>
+      SignTag(text, icon: icon, bright: bright);
 
   Widget _board() => _tappable(
     label: 'Köy işleri',
@@ -967,7 +982,8 @@ class _VillageScreenState extends State<VillageScreen>
                     Building.library => _pages(choose),
                     Building.barracks => _units(),
                     Building.canteen => _meal(choose),
-                    Building.mill => [_text(building.purpose)],
+                    Building.mill ||
+                    Building.market => [_text(building.purpose)],
                   }
                 else if (!isOpen(_progress, building)) ...[
                   _text(building.purpose),
