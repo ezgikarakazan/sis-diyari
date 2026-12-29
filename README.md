@@ -12,8 +12,8 @@ Turkish.
 | --- | --- | --- |
 | ![The map lighting up region by region](docs/map.jpg) | ![A question in a fight with a fog guardian](docs/question.jpg) | ![The army after winning](docs/victory.jpg) |
 
-| All castles | Putting in order |
-| --- | --- |
+| All castles | Putting in order | Village |
+| --- | --- | --- |
 | ![The land map with four castles and three regions still under fog](docs/land.jpg) | ![Four numbers placed in order](docs/order.jpg) | ![The village: a plane drops seeds over the buildings and the field](docs/village.jpg) |
 
 ## What you can play today
