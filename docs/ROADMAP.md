@@ -73,15 +73,14 @@ an item in the same pull request that finishes it.
     own voice
 24. [x] A rider, a healer and an engineer, a giant with moves of its own at every
     gate, and hidden chests with riddles on the land map
+25. [x] A school where the player explains topics, and a race for two on one
+    device
 
 ## To do
 
-The owner has asked for all of these. Take them in this order, one or two at a
-time, each finished and tested before the next. Pictures of buildings and animals
-are rendered in the style of the ones that are there.
-
-1. [ ] A school where the player explains a topic to village children
-2. [ ] Two players on one device, taking turns
+Everything the owner has asked for so far is done. The second chapter needs new
+questions and a teacher first: more regions, science and social studies castles,
+and a class mode.
 
 Nothing is sold in the game before the owner decides on it. If that happens, it
 stays on the parents' page: never gold, soldiers, water or shorter waiting.

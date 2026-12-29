@@ -18,6 +18,7 @@ enum Medal {
   feast('Bol sofra', '3 sofra kur', 3, _meals),
   baker('Usta fırıncı', '10 tepsi ekmek pişir', 10, _baked),
   herd('Çiftlik sahibi', '6 hayvan al', 6, _animals),
+  teacher('Köy öğretmeni', '5 ders ver', 5, _lessons),
   hunter('Hazine avcısı', '4 gizli sandık aç', 4, _chests),
   builder('Köy kurucusu', '5 bina kur', 5, _buildings),
   architect('Baş mimar', '6 kez bina yükselt', 6, _upgrades),
@@ -52,5 +53,6 @@ int _animals(Progress p) =>
         .fold(0, (sum, n) => sum + n);
 int _buildings(Progress p) => p.buildings.length;
 int _upgrades(Progress p) => p.upgrades.values.fold(0, (sum, n) => sum + n);
+int _lessons(Progress p) => p.countOf(Count.lessons);
 int _chests(Progress p) => p.chests.length;
 int _exams(Progress p) => p.exams.length;

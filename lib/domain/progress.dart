@@ -146,6 +146,14 @@ enum Building {
         'çıkar.',
     perks: [2, 3, 4],
     perk: 'Her tepside çıkan ekmek',
+  ),
+  school(
+    'Okul',
+    220,
+    'Burada öğretmen sensin! Köyün çocuklarına takıldıkları konuları '
+        'anlatırsın.',
+    perks: [8, 12, 16],
+    perk: 'Bitirdiğin ders için altın',
   );
 
   /// Food for one meal.
@@ -174,7 +182,7 @@ enum Building {
 }
 
 /// Things that are counted, for the badge book.
-enum Count { right, picked, sold, meals, baked }
+enum Count { right, picked, sold, meals, baked, lessons }
 
 /// First tries at one topic, for the parents' page.
 class TopicRecord {
@@ -566,6 +574,12 @@ class Progress {
       counts: _counted(Count.baked),
     );
   }
+
+  /// A lesson is over. Every question explained without a slip earns more.
+  Progress finishLesson(int clean) => copyWith(
+    gold: gold + perk(Building.school) + 2 * clean,
+    counts: _counted(Count.lessons),
+  );
 
   /// Picks a ripe plant. The mill turns part of it into gold.
   Progress pick(int bed, int now) => copyWith(

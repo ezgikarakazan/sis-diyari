@@ -23,6 +23,7 @@ import 'package:sis_diyari/ui/game_widgets.dart';
 import 'package:sis_diyari/ui/giant_moves.dart';
 import 'package:sis_diyari/ui/commander_picture.dart';
 import 'package:sis_diyari/ui/duel_view.dart';
+import 'package:sis_diyari/ui/school_screen.dart';
 import 'package:sis_diyari/ui/theme.dart';
 import 'package:sis_diyari/ui/village_screen.dart';
 
@@ -800,6 +801,66 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(battle.phase, BattlePhase.won);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final grade in Progress.grades) {
+    testWidgets('year $grade: a lesson at school', (tester) async {
+      stopMotion(tester);
+      phone(tester, size: const Size(667, 375));
+      final store = ProgressStore(
+        Progress(grade: grade, buildings: const {Building.school}),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(),
+          home: SchoolScreen(store: store, random: Random(grade)),
+        ),
+      );
+      await tapOn(tester, find.byType(GameButton).first);
+      for (var i = 0; i < 3; i++) {
+        // Try every choice until the child understands.
+        for (var step = 0; step < 12; step++) {
+          if (find.textContaining('anladım!').evaluate().isNotEmpty) break;
+          final open = find.byWidgetPredicate(
+            (w) => w is GameButton && w.onTap != null,
+          );
+          await tapOn(tester, open.first);
+        }
+        await tapOn(tester, find.text(i < 2 ? 'Sıradaki soru' : 'Dersi bitir'));
+      }
+      expect(find.text('Ders bitti!'), findsOneWidget);
+      expect(store.value.gold, inInclusiveRange(8, 14));
+      expect(store.value.countOf(Count.lessons), 1);
+      // Teaching is not a test: nothing goes into the report.
+      expect(store.value.topics, isEmpty);
+    });
+  }
+
+  testWidgets('two players pull a rope in turn', (tester) async {
+    stopMotion(tester);
+    phone(tester, size: const Size(844, 390));
+    final store = ProgressStore(const Progress(grade: 5, storySeen: true));
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    await tapOn(tester, find.byTooltip('İki kişilik yarış'));
+    await tapOn(tester, find.bySemanticsLabel('Turuncu takım, 8. sınıf'));
+    await tapOn(tester, find.text('Başla!'));
+    for (var i = 0; i < 10; i++) {
+      final blue = i.isEven;
+      expect(
+        find.text('Sıra ${blue ? 'Mavi' : 'Turuncu'} takımda!'),
+        findsOneWidget,
+      );
+      await tapOn(tester, find.text('Hazırız!'));
+      final battle = tester.widget<DuelView>(find.byType(DuelView)).battle;
+      expect(battle.castle.grade, blue ? 5 : 8);
+      // Orange is right at the second try only.
+      if (!blue) await reply(tester, battle, right: false);
+      await reply(tester, battle);
+    }
+    expect(find.text('Mavi takım kazandı!'), findsOneWidget);
+    expect(store.value.gold, 0);
+    await tapOn(tester, find.text('Kampa dön'));
+    expect(find.text('Haritayı aç'), findsOneWidget);
   });
 
   testWidgets('bread is baked with the right amount of flour', (tester) async {
