@@ -11,6 +11,7 @@ import '../domain/question.dart';
 import 'arrange_board.dart';
 import 'battlefield.dart';
 import 'game_widgets.dart';
+import 'giant_moves.dart';
 import 'read_aloud.dart';
 import 'theme.dart';
 import 'touch_light.dart';
@@ -103,13 +104,17 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
   double _wipeTick = 0;
   double _soundAt = -1;
 
+  /// The giant's own move, which the player has to answer by hand.
+  Completer<void>? _giantMove;
+  final _stance = GiantStance();
+
   late final _shake = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 600),
   );
 
   Question get _question => widget.battle.question!;
-  late final bool _gate = widget.battle.atGate;
+  late final bool _gate = widget.battle.atGate && !widget.practice;
 
   /// A guardian to wear down, rather than a single question.
   late final bool _siege = !_gate && !widget.practice;
@@ -124,7 +129,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
 
   /// The guardian's helpers thin out along with its fog.
   int _foggies(int left) => _gate
-      ? 26
+      ? 8 + 6 * left
       : _siege
       ? 4 + (16 * left / _full).ceil()
       : 10;
@@ -159,11 +164,13 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _calledOver?.cancel();
     _enter.dispose();
     _charge.dispose();
     _strike.dispose();
     _touch.dispose();
     _shake.dispose();
+    _stance.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -236,13 +243,16 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
           : Sfx.correct,
     );
     if (_correct) {
-      final left = !_siege || _battle.steps > _region
+      final left =
+          _battle.phase == BattlePhase.won ||
+              !_siege && !_gate ||
+              _battle.steps > _region
           ? 0
           : _battle.guardianLeft;
       _before = _left;
       _after = left;
       // The last answer empties the bar at once and leads into the charge.
-      if (_siege && left == 0) setState(() => _left = 0);
+      if (left == 0) setState(() => _left = 0);
       if (!_still) {
         await Future<void>.delayed(
           Duration(milliseconds: _siege && left == 0 ? 900 : 500),
@@ -287,10 +297,18 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
           .orCancel
           .catchError((_) {});
       if (!mounted) return;
-      _wiped = 0;
-      final wipe = _wipe = Completer<void>();
-      await wipe.future;
-      if (!mounted) return;
+      if (_gate) {
+        final move = Completer<void>();
+        setState(() => _giantMove = move);
+        await move.future;
+        if (!mounted) return;
+        setState(() => _giantMove = null);
+      } else {
+        _wiped = 0;
+        final wipe = _wipe = Completer<void>();
+        await wipe.future;
+        if (!mounted) return;
+      }
       await _strike.forward().orCancel.catchError((_) {});
       if (!mounted) return;
       _rest();
@@ -300,7 +318,20 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
       _strike.value = 0;
       _wiped = 0;
       _correct = false;
+      if (!_gate) return;
+      // The giant whispers its next riddle right away.
+      _battle.openGate();
+      _renew();
+      if (!_still) {
+        unawaited(_enter.forward(from: .3).orCancel.catchError((_) {}));
+      }
     });
+  }
+
+  /// The answers of a new question start untouched.
+  void _renew() {
+    _tens = _ones = 0;
+    _board = GlobalKey();
   }
 
   double get _now => (_touch.lastElapsedDuration?.inMicroseconds ?? 0) / 1e6;
@@ -374,8 +405,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
   void _pick(Difficulty difficulty) => setState(() {
     _battle.choose(difficulty);
     _arrived = true;
-    _tens = _ones = 0;
-    _board = GlobalKey();
+    _renew();
     GameAudio.instance.play(Sfx.tap);
     if (!_still) _enter.forward(from: .3);
   });
@@ -418,7 +448,14 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
       onPointerCancel: _up,
       behavior: HitTestBehavior.opaque,
       child: AnimatedBuilder(
-        animation: Listenable.merge([_enter, _charge, _shake, _strike, _touch]),
+        animation: Listenable.merge([
+          _enter,
+          _charge,
+          _shake,
+          _strike,
+          _touch,
+          _stance,
+        ]),
         builder: (context, _) {
           final clash = (_seconds - BattlefieldPainter.clash).abs() < .5
               ? sin(_seconds * 60) * 3
@@ -452,7 +489,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
                   ),
                 ],
                 _shout(),
-                if (_siege && _charge.value == 0) _guardianBar(),
+                if ((_siege || _gate) && _charge.value == 0) _guardianBar(),
                 if (!_charge.isAnimating &&
                     _charge.value == 0 &&
                     _strike.value == 0 &&
@@ -471,6 +508,14 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
                   PushLight(pushed: _pushed, wave: _touch.value, onPush: _go),
                 if (_wipe != null) WipeHand(wave: _touch.value, wiped: _wiped),
                 if (_launch != null || _wipe != null) _coach(),
+                if (_giantMove != null)
+                  GiantMoveView(
+                    // Fog balls after the first riddle, stamps after the next.
+                    move: _after > 1 ? GiantMove.fogBalls : GiantMove.stomps,
+                    stance: _stance,
+                    onStomp: () => _shake.forward(from: 0),
+                    onDone: _giantMove!.complete,
+                  ),
               ],
             ),
           );
@@ -521,15 +566,25 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         light: light,
         charge: _seconds,
         shove: shove - lean * .9,
+        jump: _stance.jump,
         enter: arrive,
         ground: .60 + run * .08,
       ),
       actors: [
+        // Whoever whispers the riddles hides behind the giant.
+        if (_gate)
+          Placed(
+            Actor.keeper,
+            foot: view.at(.97 + (1 - arrive) * .2, .70),
+            height: .40 * view.scale,
+            opacity: 1 - win,
+            flip: true,
+          ),
         if (!widget.practice)
           Placed(
-            _gate ? Actor.keeper : Actor.foggy,
+            _gate ? Actor.giant : Actor.foggy,
             foot: view.at(
-              (_gate ? .86 : .82) +
+              (_gate ? .80 : .82) +
                   (1 - arrive) * .3 +
                   hurt -
                   shove * .05 -
@@ -537,15 +592,20 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
                   (_seconds > BattlefieldPainter.clash
                       ? sin(_seconds * 9) * .012
                       : 0),
-              .82 + run * .08,
+              (_gate ? .88 : .82) + run * .08,
             ),
             // It shrinks a little with every blow.
             height:
-                (_gate ? .66 : .50 + .16 * _left / _full) *
+                (_gate ? .88 : .50 + .16 * _left / _full) *
                 (1 - win * .3) *
                 view.scale,
             opacity: 1 - win,
-            flip: true,
+            flip: !_gate,
+            frame: _seconds > BattlefieldPainter.clash + .6
+                ? GiantStance.dizzy
+                : _giantMove == null && shove > .5
+                ? GiantStance.stomping
+                : _stance.pose,
           ),
         Placed(
           Actor.commander,
@@ -556,7 +616,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
                 lean * .05 +
                 run * .14 +
                 leap * .31,
-            .83 + run * .09 - hop - _jump * .13,
+            .83 + run * .09 - hop - _jump * .13 - _stance.jump * .20,
           ),
           height: .47 * view.scale,
         ),
@@ -574,7 +634,8 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
               (companion == Companion.owl ? .60 : .87) +
                   run * .08 -
                   hop * 1.3 -
-                  _jump * .08,
+                  _jump * .08 -
+                  _stance.jump * .15,
             ),
             height: (companion == Companion.owl ? .19 : .21) * view.scale,
             phase: 1.3,
@@ -653,15 +714,18 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     'Büyük Unutkan',
   ];
 
+  String get _name => _gate ? 'Sis Devi' : _guardians[_region];
+
   /// Name and remaining fog, under the counters on the right.
   Widget _guardianBar() => SafeArea(
     minimum: const EdgeInsets.fromLTRB(12, 0, 12, 0),
     child: Align(
-      alignment: Alignment.topRight,
+      // The giant's head needs the room on the right.
+      alignment: _gate ? Alignment.topLeft : Alignment.topRight,
       child: Padding(
         padding: const EdgeInsets.only(top: 56),
         child: Semantics(
-          label: '${_guardians[_region]}, kalan sis $_left / $_full',
+          label: '$_name, kalan sis $_left / $_full',
           excludeSemantics: true,
           child: Container(
             width: 206,
@@ -677,7 +741,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    _guardians[_region],
+                    _name,
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w800,
@@ -719,12 +783,14 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         ? 'Hücum!'
         : _raid > BattlefieldPainter.raidBlow &&
               _raid < BattlefieldPainter.raidReturn + .3
-        ? '−${_before - _after} sis!'
+        ? (_gate ? 'Dev sarsıldı!' : '−${_before - _after} sis!')
         : _raid > 0
         ? (_raid < BattlefieldPainter.raidMeet ? 'Saldır!' : null)
         : _correct && _seconds == 0 && _launch == null
         ? 'Doğru!'
-        : _shake.isAnimating
+        : _called != null
+        ? '${_called!.label} geldi!'
+        : _shake.isAnimating && _giantMove == null
         ? (_failed ? 'Kalkan!' : 'Az kaldı!')
         : null;
     return IgnorePointer(
@@ -886,24 +952,38 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         : _choices(_battle.hintVisible);
     final helpers = _battle.units.where(_battle.canUse).toList();
     final idle = _waiting == null && !_correct;
-    final answers = helpers.isEmpty || !idle
-        ? board
-        : Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Expanded(child: board),
-              const SizedBox(width: 10),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (i, unit) in helpers.indexed) ...[
-                    if (i > 0) const SizedBox(height: 6),
-                    _UnitButton(unit: unit, onTap: () => _call(unit)),
-                  ],
-                ],
-              ),
-            ],
-          );
+    Widget calls(double width) => SizedBox(
+      width: width,
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        alignment: WrapAlignment.end,
+        children: [
+          for (final unit in helpers)
+            _UnitButton(unit: unit, onTap: () => _call(unit)),
+        ],
+      ),
+    );
+    final Widget answers;
+    if (helpers.isEmpty || !idle) {
+      answers = board;
+    } else if (helpers.length > 2 && MediaQuery.sizeOf(context).width < 700) {
+      // Many helpers leave too little room for the answers next to them.
+      answers = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [calls(double.infinity), const SizedBox(height: 6), board],
+      );
+    } else {
+      answers = Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(child: board),
+          const SizedBox(width: 10),
+          // Two next to each other when there are many.
+          calls(helpers.length > 2 ? 150 : 72),
+        ],
+      );
+    }
     if (_question.arranged || _long) {
       // These need the full width, so the hint goes above them.
       return Column(
@@ -934,10 +1014,28 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
   }
 
   void _call(Unit unit) {
-    setState(() => _battle.use(unit));
-    GameAudio.instance.play(unit == Unit.archer ? Sfx.arrow : Sfx.shield);
+    setState(() {
+      _battle.use(unit);
+      if (unit == Unit.engineer) _renew();
+      _called = unit;
+    });
+    GameAudio.instance.play(switch (unit) {
+      Unit.archer => Sfx.arrow,
+      Unit.shieldBearer => Sfx.shield,
+      Unit.rider => Sfx.charge,
+      Unit.healer => Sfx.water,
+      Unit.engineer => Sfx.wheel,
+    });
     widget.onUnitCalled?.call();
+    _calledOver?.cancel();
+    _calledOver = Timer(const Duration(milliseconds: 1300), () {
+      if (mounted) setState(() => _called = null);
+    });
   }
+
+  /// Who has just come to help.
+  Unit? _called;
+  Timer? _calledOver;
 
   /// Keeps the pieces in place when the layout around the board changes.
   var _board = GlobalKey();
@@ -1232,28 +1330,32 @@ class _UnitButton extends StatelessWidget {
   Widget build(BuildContext context) => Tooltip(
     message: unit.power,
     child: SizedBox(
-      width: 122,
+      width: 72,
       child: GameButton(
         onTap: onTap,
         color: const Color(0xFFE9D8AE),
         sound: null,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Row(
+          child: Column(
             children: [
               Icon(
-                unit == Unit.archer
-                    ? Icons.near_me_rounded
-                    : Icons.add_moderator_rounded,
-                size: 24,
+                switch (unit) {
+                  Unit.archer => Icons.near_me_rounded,
+                  Unit.shieldBearer => Icons.add_moderator_rounded,
+                  Unit.rider => Icons.bolt_rounded,
+                  Unit.healer => Icons.healing_rounded,
+                  Unit.engineer => Icons.build_rounded,
+                },
+                size: 23,
                 color: const Color(0xFF9A4B12),
               ),
-              const SizedBox(width: 6),
               Text(
                 unit.label,
                 style: const TextStyle(
-                  fontSize: 17,
+                  fontSize: 14,
+                  height: 1.1,
                   fontWeight: FontWeight.w800,
                 ),
               ),

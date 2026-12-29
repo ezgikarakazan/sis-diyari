@@ -16,10 +16,14 @@ class SheetPicture extends StatelessWidget {
     this.rows = 1,
     this.column = 0,
     this.row = 0,
+    this.tint,
+    this.opacity = 1,
     super.key,
   });
 
   final String name;
+  final Color? tint;
+  final double opacity;
   final int columns;
   final int rows;
   final int column;
@@ -43,6 +47,9 @@ class SheetPicture extends StatelessWidget {
           child: Image.asset(
             'assets/images/$name.webp',
             fit: BoxFit.fill,
+            color: tint,
+            colorBlendMode: tint == null ? null : BlendMode.modulate,
+            opacity: AlwaysStoppedAnimation(opacity),
             gaplessPlayback: true,
             excludeFromSemantics: true,
           ),

@@ -136,7 +136,7 @@ class _CampScreenState extends State<CampScreen> {
   Future<void> _openLand() async {
     final index = await Navigator.of(context).push<int>(
       MaterialPageRoute(
-        builder: (_) => LandMapScreen(progress: _progress, selected: _index),
+        builder: (_) => LandMapScreen(store: widget.store, selected: _index),
       ),
     );
     if (index == null || !mounted) return;

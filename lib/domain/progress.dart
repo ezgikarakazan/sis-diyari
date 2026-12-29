@@ -111,8 +111,8 @@ enum Building {
   barracks(
     'Kışla',
     150,
-    'Okçu ve Kalkancı savaşta sana yardım eder. Her biri her bölgede bir kez '
-        'kullanılır.',
+    'Okçu ve Kalkancı savaşta sana yardım eder. Kışla büyüdükçe Atlı, Şifacı '
+        've Mühendis de gelir.',
     perks: [0, 2, 4],
     perk: 'Kurtarılan bölge başına ek asker',
   ),
@@ -225,6 +225,8 @@ class Progress {
     this.exams = const [],
     this.medalsSeen = const {},
     this.words = const {},
+    this.chests = const {},
+    this.lockedChests = const {},
   });
 
   /// Missing or odd values fall back to those of a new game.
@@ -332,6 +334,15 @@ class Progress {
         if (json['words'] case final List<Object?> words)
           ...words.whereType<String>(),
       },
+      chests: {
+        if (json['chests'] case final List<Object?> chests)
+          ...chests.whereType<String>(),
+      },
+      lockedChests: {
+        if (json['lockedChests'] case final Map<String, Object?> locked)
+          for (final MapEntry(:key, :value) in locked.entries)
+            if (value is int) key: value,
+      },
       medalsSeen: {
         if (seen is List)
           for (final medal in Medal.values)
@@ -388,6 +399,12 @@ class Progress {
 
   /// Words and sayings that were answered correctly, for the word book.
   final Set<String> words;
+
+  /// Hidden chests that are open, and the day a riddle was missed on others.
+  final Set<String> chests;
+  final Map<String, int> lockedChests;
+
+  static const chestGold = 25;
 
   static const _examsKept = 20;
 
@@ -483,8 +500,17 @@ class Progress {
   CastleProgress castle(String id) => castles[id] ?? const CastleProgress();
 
   /// Units open once the barracks stand.
-  Set<Unit> get units =>
-      buildings.contains(Building.barracks) ? Unit.values.toSet() : const {};
+  Set<Unit> get units => {
+    for (final unit in Unit.values)
+      if (level(Building.barracks) >= barracksFor(unit)) unit,
+  };
+
+  /// The level of the barracks a unit needs.
+  static int barracksFor(Unit unit) => switch (unit) {
+    Unit.archer || Unit.shieldBearer => 1,
+    Unit.rider || Unit.healer => 2,
+    Unit.engineer => 3,
+  };
 
   /// Topics of a castle that should come up again on [today].
   List<String> dueTopics(String castleId, int today) => [
@@ -579,6 +605,33 @@ class Progress {
     dueTopics: [topic],
   );
 
+  /// A single riddle, outside any siege.
+  Battle startRiddle(Castle castle) => Battle(
+    castle: castle,
+    gold: gold,
+    army: army,
+    securedRegions: BattleRules.pathLength + 1,
+    siege: const Siege(
+      regions: BattleRules.pathLength,
+      hits: BattleRules.giantRiddles - 1,
+    ),
+  )..openGate();
+
+  /// A missed riddle can be tried again the next day.
+  bool canTryChest(String id, int today) =>
+      !chests.contains(id) && lockedChests[id] != today;
+
+  Progress openChest(String id) => chests.contains(id)
+      ? this
+      : copyWith(
+          gold: gold + chestGold,
+          farm: farm.addCrate(),
+          chests: {...chests, id},
+        );
+
+  Progress missChest(String id, int today) =>
+      copyWith(lockedChests: {...lockedChests, id: today});
+
   /// The reward for finishing all questions of a job, right or wrong.
   Progress finishJob() =>
       copyWith(gold: gold + BattleRules.jobGold, farm: farm.addCrate());
@@ -629,6 +682,8 @@ class Progress {
     List<ExamRecord>? exams,
     Set<Medal>? medalsSeen,
     Set<String>? words,
+    Set<String>? chests,
+    Map<String, int>? lockedChests,
   }) => Progress(
     grade: grade ?? this.grade,
     gold: gold ?? this.gold,
@@ -651,6 +706,8 @@ class Progress {
     exams: exams ?? this.exams,
     medalsSeen: medalsSeen ?? this.medalsSeen,
     words: words ?? this.words,
+    chests: chests ?? this.chests,
+    lockedChests: lockedChests ?? this.lockedChests,
   );
 
   /// Takes over a battle after an answer. Call it once per answer, because it
@@ -704,7 +761,7 @@ class Progress {
 
     // Only first tries tell how well a topic is known.
     final first =
-        result == AnswerResult.hint ||
+        result == AnswerResult.hint && battle.slips == 1 ||
         result == AnswerResult.correct && battle.slips == 0;
     final record = topic == null ? null : this.topic(id, topic);
 
@@ -785,6 +842,8 @@ class Progress {
       for (final exam in exams) [exam.day, exam.grade, exam.right, exam.total],
     ],
     'words': [...words],
+    'chests': [...chests],
+    'lockedChests': lockedChests,
     'medals': [
       for (final medal in Medal.values)
         if (medalsSeen.contains(medal)) medal.name,

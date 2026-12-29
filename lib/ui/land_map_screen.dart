@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
 import '../content/castles.dart';
+import '../content/chests.dart';
 import '../content/village_unlocks.dart';
+import '../data/progress_store.dart';
 import '../domain/battle.dart';
 import '../domain/progress.dart';
+import 'chest_screen.dart';
 import 'game_widgets.dart';
 import 'map_data.dart';
 import 'maps/land_map.dart';
@@ -16,16 +19,12 @@ import 'village_widgets.dart';
 /// The whole land with every castle. Pops with the index of the castle to
 /// march to, [village] to visit the village, or null.
 class LandMapScreen extends StatefulWidget {
-  const LandMapScreen({
-    required this.progress,
-    required this.selected,
-    super.key,
-  });
+  const LandMapScreen({required this.store, required this.selected, super.key});
 
   /// Popped instead of a castle.
   static const village = -1;
 
-  final Progress progress;
+  final ProgressStore store;
 
   /// Index among the castles of the player's school year.
   final int selected;
@@ -36,6 +35,14 @@ class LandMapScreen extends StatefulWidget {
 
 /// Region on the land map by the name in `Castle.map`.
 const _castleRegions = {'fraction': 1, 'numbers': 2, 'words': 3, 'feelings': 4};
+
+/// Where the two chests of each castle are, clear of every label.
+const _hidden = {
+  'fraction': [Offset(.625, .45), Offset(.715, .43)],
+  'numbers': [Offset(.83, .37), Offset(.915, .31)],
+  'words': [Offset(.27, .42), Offset(.36, .43)],
+  'feelings': [Offset(.18, .36), Offset(.095, .30)],
+};
 
 /// Regions that wait for a later chapter.
 const _lockedRegions = {5: 'Işıkgöl', 6: 'Kervanyolu', 7: 'Uzak Liman'};
@@ -49,16 +56,23 @@ class _LandMapScreenState extends State<LandMapScreen>
   late int _index = widget.selected;
   String? _locked;
 
+  /// Something that just happened, or a chest that waits.
+  late String? _news = openChests(_progress, widget.store.today()).isEmpty
+      ? null
+      : 'Haritada gizli bir sandık görüyorum! Üstüne dokunalım mı?';
+
+  Progress get _progress => widget.store.value;
+
   static const MapData _data = landMap;
 
-  late final castles = castlesOf(widget.progress.grade!);
+  late final castles = castlesOf(_progress.grade!);
 
-  bool _freed(int index) => widget.progress.castle(castles[index].id).freed;
+  bool _freed(int index) => _progress.castle(castles[index].id).freed;
   int _region(int index) => _castleRegions[castles[index].map]!;
 
   int _secured(int index) => min(
     BattleRules.pathLength,
-    widget.progress.castle(castles[index].id).securedRegions,
+    _progress.castle(castles[index].id).securedRegions,
   );
 
   /// How much of a region on the map is free, 0–1.
@@ -101,6 +115,7 @@ class _LandMapScreenState extends State<LandMapScreen>
     GameAudio.instance.play(Sfx.tap);
     _index = index;
     _locked = null;
+    _news = null;
   });
 
   @override
@@ -199,15 +214,20 @@ class _LandMapScreenState extends State<LandMapScreen>
                   Size(w, h),
                   name,
                   icon: Icons.lock_rounded,
-                  onTap: () => setState(() => _locked = name),
+                  onTap: () => setState(() {
+                    _locked = name;
+                    _news = null;
+                  }),
                 ),
               _village(Size(w, h)),
+              for (final chest in openChests(_progress, widget.store.today()))
+                _chest(chest, Size(w, h)),
               for (var i = 0; i < castles.length; i++)
                 _place(
                   _data.centers[_region(i)],
                   Size(w, h),
                   castles[i].name,
-                  stars: widget.progress.castle(castles[i].id).bestStars,
+                  stars: _progress.castle(castles[i].id).bestStars,
                   freed: _freed(i) ? 0 : _secured(i),
                   selected: i == _index && _locked == null,
                   onTap: () => _select(i),
@@ -250,7 +270,7 @@ class _LandMapScreenState extends State<LandMapScreen>
     final size = s.height * .17;
     final built = [
       for (final building in Building.values)
-        if (widget.progress.buildings.contains(building)) building,
+        if (_progress.buildings.contains(building)) building,
     ].take(4).toList();
     return Positioned(
       left: _data.centers[0].dx * s.width - size * 1.1,
@@ -280,7 +300,7 @@ class _LandMapScreenState extends State<LandMapScreen>
                         height: size * .8,
                         child: BuildingPicture(
                           building,
-                          level: widget.progress.level(building),
+                          level: _progress.level(building),
                         ),
                       ),
                     if (built.isEmpty)
@@ -316,6 +336,49 @@ class _LandMapScreenState extends State<LandMapScreen>
         ),
       ),
     );
+  }
+
+  /// A chest near its castle, on the side of the fog that has cleared.
+  Widget _chest(Chest chest, Size s) {
+    final at = _hidden[chest.castle.map]![Chest.hiding.indexOf(chest.regions)];
+    final size = max(50.0, s.height * .13);
+    return Positioned(
+      left: at.dx * s.width - size / 2,
+      top: at.dy * s.height - size / 2,
+      width: size,
+      height: size,
+      child: Tappable(
+        label: 'Gizli sandık, ${chest.castle.name}',
+        onTap: () => _tryChest(chest),
+        child: AnimatedBuilder(
+          animation: _clock,
+          builder: (_, child) => Transform.translate(
+            offset: Offset(0, -5 * _clock.value),
+            child: child,
+          ),
+          child: const SheetPicture('chest', columns: 2),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _tryChest(Chest chest) async {
+    GameAudio.instance.play(Sfx.tap);
+    final open = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => ChestScreen(store: widget.store, chest: chest),
+      ),
+    );
+    if (!mounted) return;
+    GameAudio.instance.music(Music.camp);
+    if (open == null) return;
+    setState(() {
+      _locked = null;
+      _news = open
+          ? 'Sandık açıldı! ${Progress.chestGold} altın bizim, uçak da köye '
+                'tohum getiriyor.'
+          : 'Sandık kilitli kaldı. Yarın yeniden deneyelim!';
+    });
   }
 
   void _visit() {
@@ -434,7 +497,9 @@ class _LandMapScreenState extends State<LandMapScreen>
           constraints: const BoxConstraints(maxHeight: 90),
           child: SingleChildScrollView(
             child: CrowSays(
-              _locked != null
+              _news != null
+                  ? _news!
+                  : _locked != null
                   ? '$_locked çevresinde sis henüz çok yoğun Komutanım. Oraya '
                         'sonraki bölümde gideceğiz.'
                   : free == castles.length

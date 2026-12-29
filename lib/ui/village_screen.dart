@@ -1228,7 +1228,12 @@ class _VillageScreenState extends State<VillageScreen>
     for (final unit in Unit.values)
       Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: _text('${unit.label}: ${unit.power}.'),
+        child: _text(
+          _progress.units.contains(unit)
+              ? '${unit.label}: ${unit.power}.'
+              : '${unit.label}: Kışla ${Progress.barracksFor(unit)}. seviyeye '
+                    'çıkınca gelir.',
+        ),
       ),
     const Text(
       'Her bölgede birer kez çağırabilirsin.',

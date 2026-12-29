@@ -6,6 +6,7 @@ import '../domain/companion.dart';
 import 'commander_picture.dart';
 import 'sprites.dart';
 import 'theme.dart';
+import 'village_widgets.dart';
 
 /// Places in a picture, as fractions of its width and height.
 abstract final class _Camp {
@@ -19,13 +20,17 @@ enum Actor {
   commander('commander', 556 / 929, lantern: Offset(.377, .537)),
   foggy('foggy', 846 / 816),
   keeper('keeper', 794 / 926),
+  giant('giant', 1, frames: 4),
   fox('fox', 423 / 480),
   owl('owl', 283 / 396);
 
-  const Actor(this.file, this.aspect, {this.lantern});
+  const Actor(this.file, this.aspect, {this.lantern, this.frames = 1});
 
   final String file;
   final double aspect;
+
+  /// Poses side by side in the picture.
+  final int frames;
 
   /// Where the lit lantern in the character's hand is.
   final Offset? lantern;
@@ -47,6 +52,7 @@ class Placed {
     this.opacity = 1,
     this.flip = false,
     this.phase = 0,
+    this.frame = 0,
   });
 
   final Actor actor;
@@ -56,6 +62,9 @@ class Placed {
   final double height;
   final double opacity;
   final bool flip;
+
+  /// The pose to show, for characters with several.
+  final int frame;
 
   /// Keeps characters from moving in unison.
   final double phase;
@@ -254,6 +263,8 @@ class _WorldState extends State<World> with SingleTickerProviderStateMixin {
       ),
       // The owl hovers.
       Actor.owl => (.55 + sin(beat * 21) * .10, sin(beat * 17) * .06, 0),
+      // Its feet are a little above the edge of the picture.
+      Actor.giant => (-.08, 0, sin(beat * 13) * .012),
       Actor.keeper => (.03 + sin(beat * 11) * .02, sin(beat * 7) * .015, 0),
     };
     final left = p.foot.dx * s.width - w / 2;
@@ -277,6 +288,14 @@ class _WorldState extends State<World> with SingleTickerProviderStateMixin {
           ..scaleByDouble((p.flip ? -1 : 1) * (1 + squash), 1 - squash, 1, 1),
         child: p.actor == Actor.commander
             ? CommanderPicture(tint: tint, opacity: p.opacity)
+            : p.actor.frames > 1
+            ? SheetPicture(
+                p.actor.file,
+                columns: p.actor.frames,
+                column: p.frame,
+                tint: tint,
+                opacity: p.opacity,
+              )
             : Image.asset(
                 p.actor.asset,
                 fit: BoxFit.fill,

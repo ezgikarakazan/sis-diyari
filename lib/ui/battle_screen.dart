@@ -131,8 +131,8 @@ class _BattleScreenState extends State<BattleScreen>
           ? 'Bu konuyu artık biliyorsun: $learned. Kaybettiğin altınlar geri '
                 'geldi!'
           : _battle.atGate
-          ? 'Kale kapısına vardık!$recruits Kapının ardından bir '
-                'fısıltı geliyor…'
+          ? 'Kale kapısına vardık!$recruits Ama önünde koca '
+                'bir Sis Devi bekliyor…'
           : 'Muhafız dağıldı, bölge aydınlandı!$recruits$gift';
     });
     if (still) {
@@ -160,7 +160,7 @@ class _BattleScreenState extends State<BattleScreen>
     GameAudio.instance.music(Music.map);
     _duel = false;
     _news = _battle.atGate
-        ? 'Kapı açılmadı. Yeni bir bilmece dinleyelim!'
+        ? 'Dev yerinden kıpırdamadı. Yeni bir bilmece dinleyelim!'
         : 'Muhafız bizi geri püskürttü.';
   });
 
@@ -228,7 +228,7 @@ class _BattleScreenState extends State<BattleScreen>
               targets: {
                 if (choosing)
                   _battle.atGate ? ConquestMap.gate : _battle.steps + 1:
-                      _battle.atGate ? '?' : 'Savaş',
+                      _battle.atGate ? 'Dev' : 'Savaş',
               },
               onTarget: (_) => _battle.atGate ? _openGate() : _fight(),
             ),
@@ -276,7 +276,9 @@ class _BattleScreenState extends State<BattleScreen>
     const SizedBox(height: 10),
     if (_battle.atGate)
       GameButton.text(
-        'Kapıdaki bilmeceyi dinle',
+        _battle.guardianLeft < _battle.guardian
+            ? 'Savaşa devam'
+            : 'Devin karşısına çık',
         onTap: _marching ? null : _openGate,
       )
     else ...[

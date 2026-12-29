@@ -20,6 +20,7 @@ class BattlefieldPainter extends CustomPainter {
     this.raid = 0,
     this.standing = 0,
     this.shove = 0,
+    this.jump = 0,
     this.enter = 1,
     this.ground = .60,
   });
@@ -36,6 +37,9 @@ class BattlefieldPainter extends CustomPainter {
 
   /// The fog pushing the army back after a wrong answer, 0–1.
   final double shove;
+
+  /// Everyone in the army in the air, 0–1.
+  final double jump;
 
   /// Both sides entering the scene, 0–1.
   final double enter;
@@ -113,7 +117,8 @@ class BattlefieldPainter extends CustomPainter {
       fog.draw(canvas);
 
       for (var i = row; i < drawn; i += _rows) {
-        final (x, move, lift) = _soldierAt(i, size);
+        final (x, move, hop) = _soldierAt(i, size);
+        final lift = hop + jump * (.42 + scatter(i, 14) * .16);
         if (x < -scale || x > size.width + scale) continue;
         shadow(x, .27);
         soldiers.soldier(

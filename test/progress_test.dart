@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:sis_diyari/content/chests.dart';
 import 'package:sis_diyari/content/fraction_castle.dart';
 import 'package:sis_diyari/data/progress_store.dart';
 import 'package:sis_diyari/domain/battle.dart';
@@ -88,6 +89,37 @@ void main() {
       progress = progress.finishExam(1, 12, 21);
     }
     expect(progress.exams, hasLength(20));
+  });
+
+  test('a better barracks brings more units', () {
+    var progress = const Progress(gold: 5000).build(Building.barracks);
+    expect(progress.units, {Unit.archer, Unit.shieldBearer});
+    progress = progress.upgrade(Building.barracks);
+    expect(progress.units, hasLength(4));
+    progress = progress.upgrade(Building.barracks);
+    expect(progress.units, Unit.values.toSet());
+  });
+
+  test('every chest has a riddle of its own', () {
+    final random = Random(1);
+    for (final grade in Progress.grades) {
+      final scenes = {
+        for (final chest in chestsOf(grade))
+          chestCastle(chest).riddle(random).scene,
+      };
+      expect(scenes, hasLength(8));
+    }
+    final progress = const Progress(grade: 5)
+        .missChest('b', 7)
+        .openChest('a')
+        .openChest('a');
+    expect(progress.gold, Progress.chestGold);
+    final again = Progress.fromJson(
+      jsonDecode(jsonEncode(progress.toJson())) as Map<String, Object?>,
+    );
+    expect(again.canTryChest('a', 9), isFalse);
+    expect(again.canTryChest('b', 7), isFalse);
+    expect(again.canTryChest('b', 8), isTrue);
   });
 
   test('unreadable data starts a new game and is set aside', () async {
@@ -223,9 +255,9 @@ void main() {
 
     final built = const Progress(gold: 160).build(Building.barracks);
     expect(built.gold, 10);
-    expect(built.units, Unit.values.toSet());
+    expect(built.units, {Unit.archer, Unit.shieldBearer});
     expect(built.canBuild(Building.barracks), isFalse);
-    expect(Progress.fromJson(built.toJson()).units, Unit.values.toSet());
+    expect(Progress.fromJson(built.toJson()).units, built.units);
   });
 
   test('days follow the calendar on the device', () {

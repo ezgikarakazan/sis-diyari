@@ -71,6 +71,8 @@ an item in the same pull request that finishes it.
 22. [x] A bakery with recipes to measure, and three levels for every building
 23. [x] A word book in the library, and questions read aloud with the device's
     own voice
+24. [x] A rider, a healer and an engineer, a giant with moves of its own at every
+    gate, and hidden chests with riddles on the land map
 
 ## To do
 
@@ -78,11 +80,8 @@ The owner has asked for all of these. Take them in this order, one or two at a
 time, each finished and tested before the next. Pictures of buildings and animals
 are rendered in the style of the ones that are there.
 
-1. [ ] New units: a rider, a healer and an engineer
-2. [ ] A giant with moves of its own at the end of every castle
-3. [ ] Hidden chests with riddles on the land map
-4. [ ] A school where the player explains a topic to village children
-5. [ ] Two players on one device, taking turns
+1. [ ] A school where the player explains a topic to village children
+2. [ ] Two players on one device, taking turns
 
 Nothing is sold in the game before the owner decides on it. If that happens, it
 stays on the parents' page: never gold, soldiers, water or shorter waiting.

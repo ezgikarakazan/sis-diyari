@@ -8,6 +8,7 @@ import 'package:sis_diyari/content/fraction_castle.dart';
 import 'package:sis_diyari/content/word_castle.dart';
 import 'package:sis_diyari/data/progress_store.dart';
 import 'package:sis_diyari/audio/voice.dart';
+import 'package:sis_diyari/content/chests.dart';
 import 'package:sis_diyari/domain/battle.dart';
 import 'package:sis_diyari/domain/companion.dart';
 import 'package:sis_diyari/domain/farm.dart';
@@ -19,6 +20,7 @@ import 'package:sis_diyari/main.dart';
 import 'package:sis_diyari/ui/arrange_board.dart';
 import 'package:sis_diyari/ui/battle_screen.dart';
 import 'package:sis_diyari/ui/game_widgets.dart';
+import 'package:sis_diyari/ui/giant_moves.dart';
 import 'package:sis_diyari/ui/commander_picture.dart';
 import 'package:sis_diyari/ui/duel_view.dart';
 import 'package:sis_diyari/ui/theme.dart';
@@ -124,6 +126,16 @@ Future<void> unlock(WidgetTester tester, Battle battle) async {
   await tapOn(tester, find.text('Kilidi dene'));
 }
 
+/// Answers the giant's three riddles.
+Future<void> defeat(WidgetTester tester, Battle battle) async {
+  await tapOn(tester, find.text('Devin karşısına çık'));
+  for (var i = 0; i < BattleRules.giantRiddles; i++) {
+    battle.question!.lock
+        ? await unlock(tester, battle)
+        : await reply(tester, battle);
+  }
+}
+
 void phone(WidgetTester tester, {double text = 1, Size? size}) {
   tester.view
     ..physicalSize = size ?? const Size(568, 320)
@@ -198,8 +210,7 @@ void main() {
       await choose(tester, 'Zor');
       await reply(tester, battle);
     }
-    await tapOn(tester, find.text('Kapıdaki bilmeceyi dinle'));
-    await unlock(tester, battle);
+    await defeat(tester, battle);
     expect(find.text('Kesir Köprüsü kurtuldu!'), findsOneWidget);
     expect(battle.stars, 3);
   });
@@ -688,6 +699,109 @@ void main() {
     await tapOn(tester, find.byTooltip('Köye dön'));
   });
 
+  testWidgets('hidden chests open with a riddle, or wait for a day', (
+    tester,
+  ) async {
+    stopMotion(tester);
+    phone(tester, size: const Size(844, 390));
+    final store = ProgressStore(
+      Progress(
+        grade: 7,
+        storySeen: true,
+        castles: {
+          castlesOf(7).first.id: const CastleProgress(securedRegions: 6),
+        },
+      ),
+    );
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    await tapOn(tester, find.text('Diyar haritası'));
+    final chest = find.bySemanticsLabel(RegExp('Gizli sandık'));
+    expect(chest, findsNWidgets(2));
+
+    await tapOn(tester, chest.first);
+    var battle = tester.widget<DuelView>(find.byType(DuelView)).battle;
+    await reply(tester, battle);
+    expect(store.value.gold, Progress.chestGold);
+    expect(store.value.chests, hasLength(1));
+    expect(chest, findsOneWidget);
+
+    await tapOn(tester, chest);
+    battle = tester.widget<DuelView>(find.byType(DuelView)).battle;
+    await reply(tester, battle, right: false);
+    await reply(tester, battle, right: false);
+    await tapOn(tester, find.text('Anladım'));
+    expect(find.textContaining('Yarın yeniden'), findsOneWidget);
+    expect(chest, findsNothing);
+    expect(store.value.pages, isEmpty);
+    expect(openChests(store.value, store.today() + 1), hasLength(1));
+  });
+
+  testWidgets('the giant throws fog balls and stamps', (tester) async {
+    phone(tester, size: const Size(844, 390));
+    final battle = Battle(
+      castle: castlesOf(5)[1],
+      gold: 0,
+      siege: const Siege(regions: BattleRules.pathLength),
+      random: Random(3),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(),
+        home: BattleScreen(battle: battle),
+      ),
+    );
+    Future<void> until(Finder finder) async {
+      for (var i = 0; i < 400 && finder.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(finder, findsOneWidget);
+    }
+
+    await until(find.text('Devin karşısına çık'));
+    await tester.tap(find.text('Devin karşısına çık'));
+    for (final move in [...GiantMove.values, null]) {
+      for (var i = 0; i < 25; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GameButton),
+          matching: find.text(battle.question!.answer),
+        ),
+      );
+      await until(find.bySemanticsLabel('Orduyu ileri sür'));
+      await tester.dragFrom(const Offset(420, 200), const Offset(300, 0));
+      if (move == null) break;
+      await until(find.text(move.advice));
+      // Even without a finger on the screen the move ends.
+      await tester.pump(const Duration(seconds: 1));
+      if (move == GiantMove.stomps) {
+        for (var i = 0; i < 90; i++) {
+          await tester.flingFrom(
+            const Offset(300, 250),
+            const Offset(0, -60),
+            800,
+          );
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+      for (
+        var i = 0;
+        i < 400 && find.text(move.advice).evaluate().isNotEmpty;
+        i++
+      ) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+    await until(find.textContaining('kurtuldu!'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(battle.phase, BattlePhase.won);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('bread is baked with the right amount of flour', (tester) async {
     stopMotion(tester);
     phone(tester, size: const Size(667, 375));
@@ -1015,10 +1129,7 @@ void main() {
           await choose(tester, Difficulty.values[asked++ % 3].label);
           await reply(tester, battle);
         }
-        await tapOn(tester, find.text('Kapıdaki bilmeceyi dinle'));
-        battle.question!.lock
-            ? await unlock(tester, battle)
-            : await reply(tester, battle);
+        await defeat(tester, battle);
         expect(find.text('${castle.name} kurtuldu!'), findsOneWidget);
         expect(battle.stars, 3);
         await tapOn(tester, find.text('Kampa dön'));
