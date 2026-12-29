@@ -176,6 +176,7 @@ class _BattleScreenState extends State<BattleScreen>
                     // Shields and gold are shown above the fight.
                     setState(() {});
                   },
+                  onUnitCalled: () => setState(() {}),
                   onWon: _celebrate,
                   onContinue: _afterSolution,
                 )
@@ -379,7 +380,10 @@ class _TopBar extends StatelessWidget {
                       i < battle.shields
                           ? Icons.shield_rounded
                           : Icons.shield_outlined,
-                      size: 26,
+                      // An extra shield must not push the row into the question.
+                      size: battle.shields > BattleRules.startingShields
+                          ? 21
+                          : 26,
                       color: i < battle.shields ? Palette.lamp : Palette.fog,
                     ),
                   ),

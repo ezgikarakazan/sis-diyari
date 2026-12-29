@@ -53,6 +53,8 @@ an item in the same pull request that finishes it.
 13. [x] A guardian for every region, beaten over several questions
 14. [x] A school year question at the start, and four castles each for years 6, 7
     and 8
+15. [x] Fixes from the last full playthrough: the extra shield shows at once,
+    and two maths texts have the right Turkish endings
 
 ## To do
 

@@ -246,7 +246,7 @@ Question _relatedDenominatorSum(Random r) {
   return _fractional(
     r,
     scene:
-        'Haberci yolun ${_fracOf(a, b)} yürüdü, ${_fracOf(c, n)} at '
+        'Haberci yolun ${_fracOfObject(a, b)} yürüdü, ${_fracOfObject(c, n)} at '
         'sırtında geçti.',
     prompt: 'Yolun kaçta kaçını tamamladı?',
     answer: (sum, n),
@@ -273,7 +273,7 @@ Question _roadLeft(Random r) {
   return _fractional(
     r,
     scene:
-        'Ordu sisli yolun ${_fracOf(a, b)} sabah, ${_fracOf(c, n)} öğlen '
+        'Ordu sisli yolun ${_fracOfObject(a, b)} sabah, ${_fracOfObject(c, n)} öğlen '
         'geçti.',
     prompt: 'Yolun kaçta kaçı kaldı?',
     answer: (n - done, n),
@@ -390,6 +390,12 @@ String _fracOf(int a, int b) {
   };
   const tens = {1: 'u', 2: 'si', 3: 'u', 4: 'ı', 5: 'si'};
   return '$a/$b’${b % 10 == 0 ? tens[b ~/ 10] : units[b % 10]}';
+}
+
+/// The same as the object of a verb, such as "3/8’ini" or "1/3’ünü".
+String _fracOfObject(int a, int b) {
+  final subject = _fracOf(a, b);
+  return '${subject}n${subject[subject.length - 1]}';
 }
 
 Question _fractional(
