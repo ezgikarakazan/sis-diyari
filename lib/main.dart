@@ -7,6 +7,7 @@ import 'audio/device_audio.dart';
 import 'audio/game_audio.dart';
 import 'data/progress_store.dart';
 import 'ui/camp_screen.dart';
+import 'ui/commander_picture.dart';
 import 'ui/grade_screen.dart';
 import 'ui/theme.dart';
 
@@ -40,13 +41,19 @@ class _SisDiyariAppState extends State<SisDiyariApp> {
   void initState() {
     super.initState();
     _muted.addListener(_rememberMute);
+    widget.store.addListener(_dress);
+    _dress();
   }
 
   @override
   void dispose() {
     _muted.removeListener(_rememberMute);
+    widget.store.removeListener(_dress);
     super.dispose();
   }
+
+  /// The commander wears the same in every scene.
+  void _dress() => CommanderPicture.worn.value = widget.store.value.worn;
 
   void _rememberMute() =>
       widget.store.update((now) => now.copyWith(muted: _muted.value));

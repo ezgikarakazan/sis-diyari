@@ -73,3 +73,7 @@ save("hive", draw(32, cy=.5, scale=1.5, w=240, **animal))
 save("pen", draw(36, cy=.05, scale=1.7, w=520, h=290))
 save("fox", trim(draw(33, cy=.58, scale=1.5, w=560, **animal)))
 save("owl", trim(draw(34, cy=.48, scale=1.5, w=560, **animal)))
+for name, model, cy, scale in (("fountain", 50, .5, 2.2), ("flowers", 51, .22, 1.9),
+                               ("flags", 52, .65, 2.1), ("park", 53, .62, 1.9),
+                               ("lamps", 54, .62, 1.6)):
+    save(name, draw(model, yaw=.45, pitch=.38, cy=cy, scale=scale, w=280))

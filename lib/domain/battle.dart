@@ -42,6 +42,9 @@ abstract final class BattleRules {
   ];
   static const jobGold = 5;
 
+  /// Gold for every question that is right at the first try in an exam.
+  static const examGold = 3;
+
   /// How many recent answers the quiet difficulty adjustment looks at.
   static const recentAnswers = 5;
 }
@@ -176,6 +179,9 @@ class Battle {
   bool get atGate => _steps >= BattleRules.pathLength;
   bool get hintVisible =>
       _phase == BattlePhase.answering && _wrongChoices.isNotEmpty;
+
+  /// Wrong answers given to the current question.
+  int get slips => _wrongChoices.length;
 
   /// Answers that can no longer be given: tried, or removed by the archers.
   Set<String> get wrongChoices => {..._wrongChoices, ..._removedChoices};

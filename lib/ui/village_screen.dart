@@ -10,6 +10,7 @@ import '../data/progress_store.dart';
 import '../domain/battle.dart';
 import '../domain/farm.dart';
 import '../domain/progress.dart';
+import '../domain/ware.dart';
 import 'game_widgets.dart';
 import 'job_screen.dart';
 import 'pasture_screen.dart';
@@ -409,6 +410,18 @@ class _VillageScreenState extends State<VillageScreen>
           alignment: const Alignment(0, .5),
           excludeFromSemantics: true,
         ),
+        for (final (ware, x, foot, size) in _decorations)
+          if (_progress.wares.contains(ware))
+            Positioned(
+              left: w * x - house * size / 2,
+              top: y(foot) - house * size * .93,
+              width: house * size,
+              height: house * size,
+              child: Image.asset(
+                'assets/images/${ware.picture}.webp',
+                excludeFromSemantics: true,
+              ),
+            ),
         for (final MapEntry(key: building, value: x) in places.entries)
           Positioned(
             left: w * x - house / 2,
@@ -475,6 +488,29 @@ class _VillageScreenState extends State<VillageScreen>
           child: _tray(tray),
         ),
         Positioned(
+          left: 10,
+          bottom: 4,
+          width: min(150, w * .15),
+          height: tray - 4,
+          child: GameButton(
+            onTap: _decorate,
+            color: const Color(0xFFE9D8AE),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: const FittedBox(
+              child: Row(
+                children: [
+                  Icon(Icons.local_florist_rounded, size: 24),
+                  SizedBox(width: 4),
+                  Text(
+                    'Süsle',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
           right: 10,
           bottom: 4,
           width: min(150, w * .15),
@@ -489,6 +525,118 @@ class _VillageScreenState extends State<VillageScreen>
         if (_drop.isAnimating) _parachute(size, crate, house),
         if (_carried case final tool?) _inHand(tool, bed),
       ],
+    );
+  }
+
+  /// Where each decoration stands: across, height of its foot in the picture,
+  /// and size next to a house.
+  static const _decorations = [
+    (Ware.flags, .785, .535, .62),
+    (Ware.flowers, .195, .575, .42),
+    (Ware.park, .575, .575, .62),
+    (Ware.fountain, .383, .605, .50),
+    (Ware.lamps, .022, .655, .55),
+    (Ware.lamps, .982, .655, .55),
+  ];
+
+  Future<void> _decorate() async {
+    GameAudio.instance.play(Sfx.tap);
+    final ware = await showDialog<Ware>(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: GamePanel(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Köyümüzü süsleyelim',
+                          style: TextStyle(
+                            fontSize: 24,
+                            height: 1.2,
+                            fontWeight: FontWeight.w800,
+                            color: Palette.lamp,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Kapat',
+                        color: Palette.paper,
+                        onPressed: () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      for (final ware in Ware.of(WareKind.decoration))
+                        Expanded(child: _offer(ware, context)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (ware == null || !mounted) return;
+    widget.store.update((now) => now.get(ware));
+    GameAudio.instance
+      ..play(Sfx.coins)
+      ..play(Sfx.freed);
+    setState(() => _news = '${ware.label} köyümüze çok yakıştı!');
+  }
+
+  Widget _offer(Ware ware, BuildContext context) {
+    final owned = _progress.wares.contains(ware);
+    final able = _progress.canGet(ware);
+    return Tappable(
+      label: owned
+          ? '${ware.label}, köyde'
+          : '${ware.label}, ${ware.price} altın',
+      onTap: able ? () => Navigator.of(context).pop(ware) : null,
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Column(
+          children: [
+            AspectRatio(
+              aspectRatio: 1,
+              child: Opacity(
+                opacity: owned || able ? 1 : .5,
+                child: Image.asset(
+                  'assets/images/${ware.picture}.webp',
+                  excludeFromSemantics: true,
+                ),
+              ),
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                ware.label,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            FittedBox(
+              child: SignTag(
+                owned ? 'Köyde' : '${ware.price} altın',
+                icon: owned ? Icons.check_rounded : null,
+                bright: able,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

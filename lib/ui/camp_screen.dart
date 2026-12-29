@@ -10,12 +10,16 @@ import '../domain/question.dart';
 import '../domain/rank.dart';
 import 'battle_screen.dart';
 import 'battlefield.dart';
+import 'exam_screen.dart';
 import 'game_widgets.dart';
 import 'grade_screen.dart';
 import 'land_map_screen.dart';
+import 'medal_screen.dart';
+import 'report_screen.dart';
 import 'story_screen.dart';
 import 'theme.dart';
 import 'village_screen.dart';
+import 'wardrobe_screen.dart';
 import 'world.dart';
 
 /// The story of a new game, followed by the camp.
@@ -251,7 +255,7 @@ class _CampScreenState extends State<CampScreen> {
           if (_progress.companion case final companion?)
             Placed(
               Actor.of(companion),
-              foot: view.at(.30, .985),
+              foot: view.at(.335, .985),
               height: .27 * view.scale,
               phase: 1.3,
             ),
@@ -289,12 +293,27 @@ class _CampScreenState extends State<CampScreen> {
       const SizedBox(height: 6),
       _place(Icons.cottage_rounded, 'Köyüm', _openVillage, news: _villageNews),
       const SizedBox(height: 6),
-      Row(
+      _place(Icons.shield_rounded, 'Büyük Kuşatma', _openExam),
+      const SizedBox(height: 6),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           const SoundButton(),
-          const SizedBox(width: 6),
+          _round(Icons.checkroom_rounded, 'Komutanı giydir', _openWardrobe),
+          Badge(
+            isLabelVisible: _progress.newMedals.isNotEmpty,
+            smallSize: 14,
+            backgroundColor: Palette.brick,
+            child: _round(
+              Icons.workspace_premium_rounded,
+              'Rozet defteri',
+              _openMedals,
+            ),
+          ),
           SizedBox(
-            width: 124,
+            width: 96,
             child: GameButton(
               onTap: _changeGrade,
               color: const Color(0xFFE9D8AE),
@@ -397,6 +416,37 @@ class _CampScreenState extends State<CampScreen> {
     );
   }
 
+  Widget _round(IconData icon, String tooltip, VoidCallback onTap) =>
+      IconButton(
+        tooltip: tooltip,
+        onPressed: onTap,
+        style: IconButton.styleFrom(
+          backgroundColor: const Color(0xD90D242B),
+          foregroundColor: Palette.lamp,
+          side: const BorderSide(color: Color(0x66FFC145), width: 1.5),
+          minimumSize: const Size(48, 48),
+        ),
+        icon: Icon(icon),
+      );
+
+  Future<void> _open(Widget screen) async {
+    GameAudio.instance.play(Sfx.tap);
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => screen));
+    if (!mounted) return;
+    GameAudio.instance.music(Music.camp);
+    setState(() {});
+  }
+
+  Future<void> _openExam() => _open(ExamScreen(store: widget.store));
+  Future<void> _openWardrobe() => _open(WardrobeScreen(store: widget.store));
+  Future<void> _openMedals() => _open(MedalScreen(store: widget.store));
+
+  Future<void> _openReport() async {
+    if (!await ParentGate.pass(context) || !mounted) return;
+    await _open(ReportScreen(store: widget.store));
+  }
+
   Future<void> _changeGrade() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
@@ -444,11 +494,15 @@ class _CampScreenState extends State<CampScreen> {
             Icon(icon, size: 24),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                text,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  text,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ),
@@ -522,6 +576,7 @@ class _CampScreenState extends State<CampScreen> {
             children: [
               _link('Hikâyeyi izle', _replayStory),
               _link('Baştan başla', _restart),
+              _link('Veliler için', _openReport),
             ],
           ),
         ],
@@ -539,7 +594,10 @@ class _CampScreenState extends State<CampScreen> {
 
   Widget _link(String text, VoidCallback onTap) => TextButton(
     onPressed: onTap,
-    style: TextButton.styleFrom(minimumSize: const Size(120, 48)),
-    child: Text(text, style: const TextStyle(fontSize: 16)),
+    style: TextButton.styleFrom(
+      minimumSize: const Size(88, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+    ),
+    child: Text(text, style: const TextStyle(fontSize: 15)),
   );
 }

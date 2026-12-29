@@ -3,7 +3,9 @@ import 'dart:math';
 import 'battle.dart';
 import 'companion.dart';
 import 'farm.dart';
+import 'medal.dart';
 import 'rank.dart';
+import 'ware.dart';
 import 'question.dart';
 
 /// What the player has achieved in one castle.
@@ -145,6 +147,34 @@ enum Building {
   final String purpose;
 }
 
+/// Things that are counted, for the badge book.
+enum Count { right, picked, sold, meals }
+
+/// First tries at one topic, for the parents' page.
+class TopicRecord {
+  const TopicRecord({this.right = 0, this.asked = 0});
+
+  final int right;
+  final int asked;
+
+  double get share => asked == 0 ? 0 : right / asked;
+}
+
+/// A finished Büyük Kuşatma.
+class ExamRecord {
+  const ExamRecord({
+    required this.day,
+    required this.grade,
+    required this.right,
+    required this.total,
+  });
+
+  final int day;
+  final int grade;
+  final int right;
+  final int total;
+}
+
 /// Everything that is kept when the game closes. Holds no personal data.
 class Progress {
   const Progress({
@@ -161,6 +191,12 @@ class Progress {
     this.farm = const Farm(),
     this.companions = const {},
     this.companion,
+    this.wares = const {},
+    this.worn = const {},
+    this.counts = const {},
+    this.topics = const {},
+    this.exams = const [],
+    this.medalsSeen = const {},
   });
 
   /// Missing or odd values fall back to those of a new game.
@@ -172,6 +208,12 @@ class Progress {
     final endings = json['endings'];
     final grade = json['grade'];
     final companions = json['companions'];
+    final wares = json['wares'];
+    final worn = json['worn'];
+    final counts = json['counts'];
+    final topics = json['topics'];
+    final exams = json['exams'];
+    final seen = json['medals'];
     final owned = {
       if (companions is List)
         for (final companion in Companion.values)
@@ -213,6 +255,47 @@ class Progress {
       farm: Farm.fromJson(json['farm']),
       companions: owned,
       companion: owned.where((c) => c.name == json['companion']).firstOrNull,
+      wares: {
+        if (wares is List)
+          for (final ware in Ware.values)
+            if (wares.contains(ware.name)) ware,
+      },
+      worn: {
+        if (worn is List && wares is List)
+          for (final ware in Ware.values)
+            if (worn.contains(ware.name) && wares.contains(ware.name)) ware,
+      },
+      counts: {
+        if (counts is Map)
+          for (final count in Count.values)
+            if (_count(counts[count.name]) > 0)
+              count: _count(counts[count.name]),
+      },
+      topics: {
+        if (topics is Map<String, Object?>)
+          for (final MapEntry(:key, :value) in topics.entries)
+            if (value case [final int right, final int asked]
+                when right >= 0 && asked >= right)
+              key: TopicRecord(right: right, asked: asked),
+      },
+      exams: [
+        if (exams is List)
+          for (final exam in exams)
+            if (exam
+                case [
+                  final int day,
+                  final int grade,
+                  final int right,
+                  final int total,
+                ]
+                when total > 0 && right <= total)
+              ExamRecord(day: day, grade: grade, right: right, total: total),
+      ],
+      medalsSeen: {
+        if (seen is List)
+          for (final medal in Medal.values)
+            if (seen.contains(medal.name)) medal,
+      },
     );
   }
 
@@ -243,6 +326,74 @@ class Progress {
   /// Animals that have joined the player, and the one who comes along.
   final Set<Companion> companions;
   final Companion? companion;
+
+  final Set<Ware> wares;
+
+  /// At most one cloak and one banner. Without them the first ones are worn.
+  final Set<Ware> worn;
+  final Map<Count, int> counts;
+
+  /// By castle id and topic, see [topicKey].
+  final Map<String, TopicRecord> topics;
+
+  /// The latest exams, oldest first.
+  final List<ExamRecord> exams;
+
+  /// Badges the player has already looked at.
+  final Set<Medal> medalsSeen;
+
+  static const _examsKept = 20;
+
+  int countOf(Count count) => counts[count] ?? 0;
+
+  static String topicKey(String castleId, String topic) => '$castleId|$topic';
+
+  TopicRecord topic(String castleId, String topic) =>
+      topics[topicKey(castleId, topic)] ?? const TopicRecord();
+
+  Iterable<Medal> get newMedals => Medal.values.where(
+    (medal) => medal.isEarned(this) && !medalsSeen.contains(medal),
+  );
+
+  Map<Count, int> _counted(Count count) => {
+    ...counts,
+    count: countOf(count) + 1,
+  };
+
+  bool canGet(Ware ware) => !wares.contains(ware) && gold >= ware.price;
+
+  /// Clothes are put on at once.
+  Progress get(Ware ware) {
+    if (!canGet(ware)) throw StateError('Cannot buy $ware');
+    final next = copyWith(gold: gold - ware.price, wares: {...wares, ware});
+    return ware.kind == WareKind.decoration ? next : next.wear(ware);
+  }
+
+  Progress wear(Ware ware) {
+    if (!wares.contains(ware)) throw StateError('$ware is not owned');
+    return copyWith(worn: {...takeOff(ware.kind).worn, ware});
+  }
+
+  /// Back to the first cloak or banner.
+  Progress takeOff(WareKind kind) => copyWith(
+    worn: {
+      for (final ware in worn)
+        if (ware.kind != kind) ware,
+    },
+  );
+
+  /// Picks up what the animals gave.
+  Progress collect(Animal animal, int now) =>
+      copyWith(farm: farm.collect(animal, now));
+
+  /// An exam is over. Every right answer is worth some gold.
+  Progress finishExam(int right, int total, int today) => copyWith(
+    gold: gold + right * BattleRules.examGold,
+    exams: [
+      ...exams.skip(max(0, exams.length + 1 - _examsKept)),
+      ExamRecord(day: today, grade: grade!, right: right, total: total),
+    ],
+  );
 
   /// Regions freed in all school years, castles included.
   int get regionsFreed =>
@@ -278,6 +429,7 @@ class Progress {
     return copyWith(
       gold: gold + price + (right ? Building.tipGold : 0),
       farm: right ? sold.addWater() : sold,
+      counts: _counted(Count.sold),
     );
   }
 
@@ -307,6 +459,7 @@ class Progress {
   /// Picks a ripe plant. The mill turns part of it into gold.
   Progress pick(int bed, int now) => copyWith(
     farm: farm.pick(bed, now),
+    counts: _counted(Count.picked),
     gold: gold + (buildings.contains(Building.mill) ? Building.millGold : 0),
   );
 
@@ -318,6 +471,7 @@ class Progress {
     if (!canServe) throw StateError('No meal can be served');
     return copyWith(
       farm: farm.eat(Building.mealFood),
+      counts: _counted(Count.meals),
       army: army + Building.mealVillagers,
     );
   }
@@ -329,6 +483,15 @@ class Progress {
     army: army,
     securedRegions: BattleRules.pathLength + 1,
     recent: recent,
+  );
+
+  /// One question of an exam, on a given topic.
+  Battle startExamQuestion(Castle castle, String topic) => Battle(
+    castle: castle,
+    gold: gold,
+    army: army,
+    securedRegions: BattleRules.pathLength + 1,
+    dueTopics: [topic],
   );
 
   /// The reward for finishing all questions of a job, right or wrong.
@@ -372,6 +535,12 @@ class Progress {
     Farm? farm,
     Set<Companion>? companions,
     Companion? companion,
+    Set<Ware>? wares,
+    Set<Ware>? worn,
+    Map<Count, int>? counts,
+    Map<String, TopicRecord>? topics,
+    List<ExamRecord>? exams,
+    Set<Medal>? medalsSeen,
   }) => Progress(
     grade: grade ?? this.grade,
     gold: gold ?? this.gold,
@@ -386,6 +555,12 @@ class Progress {
     farm: farm ?? this.farm,
     companions: companions ?? this.companions,
     companion: companion ?? this.companion,
+    wares: wares ?? this.wares,
+    worn: worn ?? this.worn,
+    counts: counts ?? this.counts,
+    topics: topics ?? this.topics,
+    exams: exams ?? this.exams,
+    medalsSeen: medalsSeen ?? this.medalsSeen,
   );
 
   /// Takes over a battle after an answer. Call it once per answer, because it
@@ -437,7 +612,23 @@ class Progress {
       farm = farm.addCrate();
     }
 
+    // Only first tries tell how well a topic is known.
+    final first =
+        result == AnswerResult.hint ||
+        result == AnswerResult.correct && battle.slips == 0;
+    final record = topic == null ? null : this.topic(id, topic);
+
     final next = copyWith(
+      counts: result == AnswerResult.correct ? _counted(Count.right) : null,
+      topics: record == null || !first
+          ? null
+          : {
+              ...topics,
+              topicKey(id, topic!): TopicRecord(
+                right: record.right + (result == AnswerResult.correct ? 1 : 0),
+                asked: record.asked + 1,
+              ),
+            },
       farm: farm,
       gold: battle.gold,
       pages: pages,
@@ -477,6 +668,28 @@ class Progress {
     'farm': farm.toJson(),
     'companions': [for (final companion in companions) companion.name],
     'companion': ?companion?.name,
+    'wares': [
+      for (final ware in Ware.values)
+        if (wares.contains(ware)) ware.name,
+    ],
+    'worn': [
+      for (final ware in Ware.values)
+        if (worn.contains(ware)) ware.name,
+    ],
+    'counts': {
+      for (final MapEntry(:key, :value) in counts.entries) key.name: value,
+    },
+    'topics': {
+      for (final MapEntry(:key, :value) in topics.entries)
+        key: [value.right, value.asked],
+    },
+    'exams': [
+      for (final exam in exams) [exam.day, exam.grade, exam.right, exam.total],
+    ],
+    'medals': [
+      for (final medal in Medal.values)
+        if (medalsSeen.contains(medal)) medal.name,
+    ],
   };
 }
 

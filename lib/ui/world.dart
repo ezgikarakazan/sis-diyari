@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../domain/companion.dart';
+import 'commander_picture.dart';
 import 'sprites.dart';
 import 'theme.dart';
 
@@ -274,15 +275,17 @@ class _WorldState extends State<World> with SingleTickerProviderStateMixin {
         transform: Matrix4.identity()
           ..rotateZ(tilt)
           ..scaleByDouble((p.flip ? -1 : 1) * (1 + squash), 1 - squash, 1, 1),
-        child: Image.asset(
-          p.actor.asset,
-          fit: BoxFit.fill,
-          color: tint,
-          colorBlendMode: BlendMode.modulate,
-          opacity: AlwaysStoppedAnimation(p.opacity),
-          gaplessPlayback: true,
-          excludeFromSemantics: true,
-        ),
+        child: p.actor == Actor.commander
+            ? CommanderPicture(tint: tint, opacity: p.opacity)
+            : Image.asset(
+                p.actor.asset,
+                fit: BoxFit.fill,
+                color: tint,
+                colorBlendMode: BlendMode.modulate,
+                opacity: AlwaysStoppedAnimation(p.opacity),
+                gaplessPlayback: true,
+                excludeFromSemantics: true,
+              ),
       ),
     );
     if (p.actor.lantern case final spot?) {

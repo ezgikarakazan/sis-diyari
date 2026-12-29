@@ -1,0 +1,48 @@
+import 'farm.dart';
+import 'progress.dart';
+
+/// Badges for the badge book. They are worked out from what is saved, so none
+/// can be missed.
+enum Medal {
+  spark('Kıvılcım', '10 doğru cevap', 10, _right),
+  lantern('Bilgi kandili', '100 doğru cevap', 100, _right),
+  sage('Bilge', '500 doğru cevap', 500, _right),
+  region('İlk adım', '1 bölge kurtar', 1, _regions),
+  castle('Kale fatihi', '1 kale kurtar', 1, _castles),
+  land('Diyarın kahramanı', '4 kale kurtar', 4, _castles),
+  harvest('İlk hasat', '1 ekin topla', 1, _picked),
+  farmer('Usta çiftçi', '30 ekin topla', 30, _picked),
+  sale('İlk satış', 'Pazarda 1 satış', 1, _sold),
+  merchant('Usta tüccar', 'Pazarda 25 satış', 25, _sold),
+  feast('Bol sofra', '3 sofra kur', 3, _meals),
+  herd('Çiftlik sahibi', '6 hayvan al', 6, _animals),
+  builder('Köy kurucusu', '5 bina kur', 5, _buildings),
+  siege('Büyük Kuşatma', '1 deneme bitir', 1, _exams);
+
+  const Medal(this.label, this.task, this.goal, this._count);
+
+  final String label;
+  final String task;
+  final int goal;
+  final int Function(Progress) _count;
+
+  int reached(Progress progress) {
+    final count = _count(progress);
+    return count < goal ? count : goal;
+  }
+
+  bool isEarned(Progress progress) => _count(progress) >= goal;
+}
+
+int _right(Progress p) => p.countOf(Count.right);
+int _regions(Progress p) => p.regionsFreed;
+int _castles(Progress p) =>
+    p.castles.values.where((castle) => castle.freed).length;
+int _picked(Progress p) => p.countOf(Count.picked);
+int _sold(Progress p) => p.countOf(Count.sold);
+int _meals(Progress p) => p.countOf(Count.meals);
+int _animals(Progress p) =>
+    [for (final animal in Animal.values) p.farm.pen(animal).count]
+        .fold(0, (sum, n) => sum + n);
+int _buildings(Progress p) => p.buildings.length;
+int _exams(Progress p) => p.exams.length;

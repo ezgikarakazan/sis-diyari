@@ -64,6 +64,10 @@ an item in the same pull request that finishes it.
     and two maths texts have the right Turkish endings
 19. [x] A farm with animals bought with gold, a market where change is counted
     out in coins, two companions and ranks
+20. [x] Cloaks and banners for the commander, a badge book, and decorations for
+    the village
+21. [x] Büyük Kuşatma, an exam with one question on every topic, and a parents'
+    page that shows how each topic is going
 
 ## To do
 
@@ -71,23 +75,15 @@ The owner has asked for all of these. Take them in this order, one or two at a
 time, each finished and tested before the next. Pictures of buildings and animals
 are rendered in the style of the ones that are there.
 
-1. [ ] Dressing the commander: cloak, banner and lantern colours, bought with
-   gold
-2. [ ] A badge book: for example 100 right answers, the first harvest, the first
-   sale
-3. [ ] Decorations for the village: a fountain, flowers, flags and a park
-4. [ ] A bakery: bread from wheat, with recipe amounts as fraction questions
-5. [ ] Buildings with three levels
-6. [ ] A parents' page behind a simple lock: which topics go well and which need
-   work, kept on the device only
-7. [ ] Büyük Kuşatma: a mixed practice exam that ends with the topics to work on
-8. [ ] A word book with the idioms and words that were learned
-9. [ ] Questions read aloud with the device's own voice
-10. [ ] New units: a rider, a healer and an engineer
-11. [ ] A giant with moves of its own at the end of every castle
-12. [ ] Hidden chests with riddles on the land map
-13. [ ] A school where the player explains a topic to village children
-14. [ ] Two players on one device, taking turns
+1. [ ] A bakery: bread from wheat, with recipe amounts as fraction questions
+2. [ ] Buildings with three levels
+3. [ ] A word book with the idioms and words that were learned
+4. [ ] Questions read aloud with the device's own voice
+5. [ ] New units: a rider, a healer and an engineer
+6. [ ] A giant with moves of its own at the end of every castle
+7. [ ] Hidden chests with riddles on the land map
+8. [ ] A school where the player explains a topic to village children
+9. [ ] Two players on one device, taking turns
 
 Nothing is sold in the game before the owner decides on it. If that happens, it
 stays on the parents' page: never gold, soldiers, water or shorter waiting.
