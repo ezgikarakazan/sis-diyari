@@ -127,16 +127,16 @@ void main() {
 
       now = ask(now, start + 1, right: true);
       expect(now.pages.single.due, start + 3);
-      expect(now.gold, 58);
+      expect(now.gold, 50);
 
       // Learned on the second day, and the lost gold comes back.
       now = ask(now, start + 3, right: true);
       expect(now.pages, isEmpty);
-      expect(now.gold, 58 + 10 + 2);
+      expect(now.gold, 50 + 2 + 2);
     });
 
     test('is not learned by answering twice on the same day', () {
-      var now = ask(const Progress(), start, right: false);
+      var now = ask(const Progress(grade: 5), start, right: false);
       now = ask(now, start + 1, right: true);
       now = ask(now, start + 1, right: true);
       expect(now.pages, hasLength(1));
@@ -148,7 +148,7 @@ void main() {
       now = ask(now, start + 1, right: true, practice: true);
       now = ask(now, start + 3, right: true, practice: true);
       expect(now.pages, isEmpty);
-      expect(now.gold, 7 + 10 + 10 + 2 + BattleRules.libraryGold);
+      expect(now.gold, 7 + 2 + 2 + 2 + BattleRules.libraryGold);
       // Practice frees no land.
       expect(now.army, BattleRules.startingArmy);
       expect(now.castle(fractionCastle.id).securedRegions, 0);
@@ -156,7 +156,7 @@ void main() {
 
     test('survives closing the game', () {
       final before = ask(
-        ask(const Progress(), start, right: false),
+        ask(const Progress(grade: 5), start, right: false),
         start + 1,
         right: true,
       );
@@ -186,5 +186,36 @@ void main() {
           dayNumber(DateTime(2026, 12, 28, 23, 59)),
       1,
     );
+  });
+
+  test('a siege is saved after every answer', () {
+    var now = const Progress(grade: 5);
+    final battle = now.startBattle(fractionCastle, 0);
+    for (var i = 0; i < 6; i++) {
+      battle.choose(Difficulty.hard);
+      now = now.afterAnswer(battle, battle.answer(battle.question!.answer), 0);
+    }
+    final saved = Progress.fromJson(
+      jsonDecode(jsonEncode(now.toJson())) as Map<String, Object?>,
+    );
+    final later = saved.startBattle(fractionCastle, 1);
+    expect(
+      (later.steps, later.guardianLeft),
+      (battle.steps, battle.guardianLeft),
+    );
+    expect((later.steps, later.guardianLeft), (1, 7));
+  });
+
+  test('games from before the school year was asked were for year five', () {
+    Progress read(String json) =>
+        Progress.fromJson(jsonDecode(json) as Map<String, Object?>);
+    final old = read(
+      '{"gold":9,"endingSeen":true,"castles":{"a":{"bestStars":2}}}',
+    );
+    expect((old.grade, old.gold), (5, 9));
+    expect(old.endingsSeen, {5});
+    expect(read('{}').grade, isNull);
+    expect(read('{"grade":12}').grade, isNull);
+    expect(read('{"grade":7}').grade, 7);
   });
 }

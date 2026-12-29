@@ -34,30 +34,76 @@ void fail(Battle b) {
 }
 
 void main() {
-  test('the sample battle from the design doc reaches the gate', () {
-    final b = newBattle();
-    b.choose(Difficulty.easy);
-    right(b);
-    expect(b.steps, 1);
-    b.choose(Difficulty.hard);
-    right(b);
-    expect(b.steps, 4);
-    b.choose(Difficulty.medium);
-    wrong(b);
-    right(b);
-    expect(b.steps, 5);
-    b.choose(Difficulty.medium);
-    right(b);
-    expect(b.steps, 7);
-    b.choose(Difficulty.easy);
-    right(b);
-    expect(b.atGate, isTrue);
-    expect(b.gold, 10 + 30 + 20 + 20 + 10 - 1);
+  /// Frees the region under attack with first-try answers.
+  int freeRegion(Battle b, [Difficulty level = Difficulty.hard]) {
+    final region = b.steps;
+    var asked = 0;
+    while (b.steps == region) {
+      b.choose(level);
+      right(b);
+      asked++;
+    }
+    return asked;
+  }
 
+  test('a region takes five or six medium questions, the last one eight', () {
+    final b = newBattle();
+    expect(
+      [
+        for (var i = 0; i < BattleRules.pathLength; i++)
+          freeRegion(b, Difficulty.medium),
+      ],
+      [5, 5, 5, 5, 6, 6, 6, 8],
+    );
+    expect(b.atGate, isTrue);
     b.openGate();
     right(b);
-    expect(b.phase, BattlePhase.won);
-    expect(b.stars, 3);
+    expect((b.phase, b.stars), (BattlePhase.won, 3));
+  });
+
+  test('easy questions take longer and hard ones are quicker', () {
+    expect(freeRegion(newBattle(), Difficulty.easy), 8);
+    expect(freeRegion(newBattle()), 4);
+  });
+
+  test('a second try clears less fog', () {
+    final b = newBattle()..choose(Difficulty.hard);
+    wrong(b);
+    right(b);
+    expect((b.guardianLeft, b.steps), (14, 0));
+    b.choose(Difficulty.hard);
+    right(b);
+    expect(b.guardianLeft, 10);
+  });
+
+  test('freeing a region brings gold, soldiers and fresh shields', () {
+    final b = newBattle()..choose(Difficulty.easy);
+    fail(b);
+    expect(b.shields, 2);
+    freeRegion(b);
+    expect((b.steps, b.shields, b.army), (1, 3, 20));
+    expect(b.gold, 4 * 5 + BattleRules.regionGold);
+  });
+
+  test('a siege goes on from where it was left', () {
+    final b = newBattle();
+    freeRegion(b);
+    b.choose(Difficulty.medium);
+    right(b);
+    b.choose(Difficulty.medium);
+    fail(b);
+    final later = Battle(
+      castle: fractionCastle,
+      gold: b.gold,
+      army: b.army,
+      securedRegions: b.securedRegions,
+      siege: b.siege,
+      random: Random(5),
+    );
+    expect(
+      (later.steps, later.guardianLeft, later.shields),
+      (1, b.guardianLeft, 2),
+    );
   });
 
   test('a first mistake costs 1 gold, opens the hint, keeps the shield', () {
@@ -79,14 +125,23 @@ void main() {
     expect(b.gold, 0);
   });
 
-  test('running out of shields returns to camp and keeps the gold', () {
-    final b = newBattle()..choose(Difficulty.hard);
+  test('a retreat keeps land and gold, but the guardian recovers', () {
+    final b = newBattle();
+    freeRegion(b);
+    b.choose(Difficulty.hard);
     right(b);
+    final gold = b.gold;
     for (var i = 0; i < 3; i++) {
       b.choose(Difficulty.easy);
       fail(b);
     }
-    expect((b.phase, b.gold, b.stars), (BattlePhase.lost, 24, 0));
+    expect((b.phase, b.steps, b.gold), (BattlePhase.lost, 1, gold - 6));
+    expect((b.siege.regions, b.siege.hits, b.siege.shields), (1, 0, 3));
+    b.regroup();
+    expect(
+      (b.phase, b.shields, b.guardianLeft),
+      (BattlePhase.choosing, 3, b.guardian),
+    );
   });
 
   test('a missed topic returns three questions later with new numbers', () {
@@ -112,22 +167,36 @@ void main() {
   test('failing at the gate brings a new riddle', () {
     final b = newBattle();
     while (!b.atGate) {
-      b.choose(Difficulty.hard);
-      right(b);
+      freeRegion(b);
     }
     b.openGate();
     fail(b);
     expect((b.atGate, b.phase), (true, BattlePhase.choosing));
     b.openGate();
     right(b);
-    expect((b.phase, b.stars), (BattlePhase.won, 2));
+    expect((b.phase, b.stars), (BattlePhase.won, 3));
+  });
+
+  test('many missed questions cost stars, but a win earns one', () {
+    for (final (misses, stars) in [(5, 3), (6, 2), (12, 2), (13, 1)]) {
+      final b = Battle(
+        castle: fractionCastle,
+        gold: 0,
+        siege: Siege(regions: 8, missed: misses),
+        random: Random(1),
+      )..openGate();
+      right(b);
+      expect(b.stars, stars);
+    }
   });
 
   test('each region grows the army, but only once', () {
-    final b = newBattle()..choose(Difficulty.hard);
-    right(b);
-    expect((b.army, b.securedRegions), (40, 3));
+    final b = newBattle();
+    freeRegion(b);
+    freeRegion(b);
+    expect((b.army, b.securedRegions), (30, 2));
 
+    // The same castle once more, from the start.
     final again = Battle(
       castle: fractionCastle,
       gold: 0,
@@ -135,12 +204,10 @@ void main() {
       securedRegions: b.securedRegions,
       random: Random(2),
     );
-    again.choose(Difficulty.medium);
-    right(again);
-    expect(again.army, 40);
+    freeRegion(again);
+    expect(again.army, 30);
     while (!again.atGate) {
-      again.choose(Difficulty.hard);
-      right(again);
+      freeRegion(again);
     }
     expect(again.army, 10 + 8 * 10);
     again.openGate();
@@ -168,7 +235,7 @@ void main() {
     random: Random(seed),
   );
 
-  test('archers remove one wrong choice, once per battle', () {
+  test('archers remove one wrong choice, once per region', () {
     var used = 0;
     for (var seed = 0; seed < 40; seed++) {
       final b = withUnits(seed: seed)..choose(Difficulty.easy);
@@ -184,12 +251,16 @@ void main() {
       expect(() => b.use(Unit.archer), throwsStateError);
       // It does not count as a mistake.
       right(b);
-      expect((b.steps, b.gold), (1, 10));
+      expect((b.guardianLeft, b.gold), (13, 2));
       b.choose(Difficulty.easy);
       expect(b.canUse(Unit.archer), isFalse);
       expect(b.wrongChoices, isEmpty);
     }
     expect(used, greaterThan(20));
+
+    final b = withUnits()..use(Unit.shieldBearer);
+    freeRegion(b);
+    expect(b.units, Unit.values.toSet());
   });
 
   test('archers always leave at least two choices', () {

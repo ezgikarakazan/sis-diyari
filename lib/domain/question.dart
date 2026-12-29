@@ -2,16 +2,16 @@ import 'dart:math';
 
 /// The difficulty the child picks every turn.
 enum Difficulty {
-  easy('Kolay', steps: 1, gold: 10),
-  medium('Orta', steps: 2, gold: 20),
-  hard('Zor', steps: 3, gold: 30);
+  easy('Kolay', power: 2, gold: 2),
+  medium('Orta', power: 3, gold: 3),
+  hard('Zor', power: 4, gold: 5);
 
-  const Difficulty(this.label, {required this.steps, required this.gold});
+  const Difficulty(this.label, {required this.power, required this.gold});
 
   final String label;
 
-  /// Steps earned by a correct first try.
-  final int steps;
+  /// How much fog a correct first try takes from the guardian.
+  final int power;
 
   /// Gold earned by a correct answer.
   final int gold;
@@ -138,6 +138,7 @@ class QuestionTemplate {
 class Castle {
   const Castle({
     required this.id,
+    required this.grade,
     required this.map,
     required this.name,
     required this.region,
@@ -150,6 +151,9 @@ class Castle {
   });
 
   final String id;
+
+  /// The school year its questions belong to.
+  final int grade;
 
   /// Name of the map this castle stands on.
   final String map;

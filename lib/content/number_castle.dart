@@ -7,6 +7,7 @@ import 'pickers.dart';
 /// teacher approval.
 final numberCastle = Castle(
   id: 'math5-number-pass',
+  grade: 5,
   map: 'numbers',
   name: 'Sayı Geçidi',
   region: 'Sayıtaş Dağları',

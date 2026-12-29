@@ -1,0 +1,963 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../audio/game_audio.dart';
+import '../content/castles.dart';
+import '../data/progress_store.dart';
+import '../domain/battle.dart';
+import '../domain/farm.dart';
+import '../domain/progress.dart';
+import 'game_widgets.dart';
+import 'job_screen.dart';
+import 'practice_screen.dart';
+import 'theme.dart';
+import 'village_widgets.dart';
+
+/// The player's village: buildings bought with gold, a field to sow, water and
+/// pick by hand, jobs for gold, and a plane that brings seeds.
+class VillageScreen extends StatefulWidget {
+  const VillageScreen({required this.store, super.key});
+
+  final ProgressStore store;
+
+  @override
+  State<VillageScreen> createState() => _VillageScreenState();
+}
+
+/// What the player is holding: seeds of one kind, or the watering can.
+sealed class _Tool {
+  const _Tool();
+}
+
+class _Seeds extends _Tool {
+  const _Seeds(this.crop);
+  final Crop crop;
+
+  @override
+  bool operator ==(Object other) => other is _Seeds && other.crop == crop;
+
+  @override
+  int get hashCode => crop.hashCode;
+}
+
+class _Can extends _Tool {
+  const _Can();
+}
+
+class _VillageScreenState extends State<VillageScreen>
+    with TickerProviderStateMixin {
+  late final _clock = AnimationController(
+    vsync: this,
+    duration: const Duration(minutes: 1),
+  );
+  late final _plane = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 4600),
+  );
+  late final _drop = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2600),
+  );
+  final _stage = GlobalKey();
+  final _bursts = <Burst>[];
+  Timer? _takeOff;
+  Timer? _feastOver;
+
+  /// A crate stands on the ground, waiting to be opened.
+  var _landed = false;
+  var _feast = false;
+
+  /// Something that just happened. Without it the crow gives advice.
+  String? _news;
+
+  /// Picked by tapping, for players who do not drag.
+  _Tool? _chosen;
+
+  /// Being dragged, and where.
+  _Tool? _carried;
+  Offset _at = Offset.zero;
+
+  /// The bed under the finger, so that one pass counts once.
+  int? _over;
+  List<Rect> _beds = const [];
+
+  Progress get _progress => widget.store.value;
+  Farm get _farm => _progress.farm;
+  bool get _still => MediaQuery.disableAnimationsOf(context);
+  double get _now => (_clock.lastElapsedDuration?.inMilliseconds ?? 0) / 1000;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_still) {
+      _landed = _farm.crates > 0;
+    } else if (!_clock.isAnimating) {
+      _clock.repeat();
+      _expectPlane();
+    }
+  }
+
+  @override
+  void dispose() {
+    _takeOff?.cancel();
+    _feastOver?.cancel();
+    _clock.dispose();
+    _plane.dispose();
+    _drop.dispose();
+    super.dispose();
+  }
+
+  /// Sends the plane if there is a crate to bring.
+  void _expectPlane() {
+    if (_farm.crates == 0 || _landed || _plane.isAnimating) return;
+    if (_still) {
+      setState(() => _landed = true);
+      return;
+    }
+    _takeOff?.cancel();
+    _takeOff = Timer(const Duration(milliseconds: 900), () async {
+      if (!mounted) return;
+      GameAudio.instance.play(Sfx.plane);
+      unawaited(_plane.forward(from: 0).orCancel.catchError((_) {}));
+      await Future<void>.delayed(_plane.duration! * .5);
+      if (!mounted) return;
+      await _drop.forward(from: 0).orCancel.catchError((_) {});
+      if (!mounted) return;
+      GameAudio.instance.play(Sfx.plant);
+      setState(() {
+        _landed = true;
+        _drop.value = 0;
+      });
+    });
+  }
+
+  void _open(Offset at) {
+    final crops = _farm.nextCrate;
+    widget.store.update((now) => now.copyWith(farm: now.farm.openCrate()));
+    GameAudio.instance.play(Sfx.unlock);
+    setState(() {
+      _landed = false;
+      _burst(at, Palette.lamp);
+      _news =
+          'Sandıktan ${crops.length} tohum çıktı: '
+          '2 ${crops.first.label.toLowerCase()}, '
+          '1 ${crops.last.label.toLowerCase()}. '
+          'Tohumu tut, toprağın üstünde gezdir!';
+    });
+    _expectPlane();
+  }
+
+  void _burst(Offset at, Color color, {bool falls = false}) {
+    if (_still) return;
+    _bursts
+      ..removeWhere((b) => _now - b.start > BurstPainter.life)
+      ..add(Burst(at, _now, color, falls: falls));
+  }
+
+  /// Uses a tool on a bed. Nothing happens when it does not fit.
+  void _use(int bed, _Tool? tool) {
+    final at = bed < _beds.length ? _beds[bed].center : Offset.zero;
+    void change(Farm Function(Farm) step) =>
+        widget.store.update((now) => now.copyWith(farm: step(now.farm)));
+    if (_farm.canPick(bed)) {
+      final mill = _progress.buildings.contains(Building.mill);
+      widget.store.update((now) => now.pick(bed));
+      GameAudio.instance.play(mill ? Sfx.coins : Sfx.region);
+      setState(() {
+        _news = null;
+        _burst(at, Palette.lamp);
+      });
+      return;
+    }
+    switch (tool) {
+      case _Seeds(:final crop) when _farm.canSow(bed, crop):
+        change((farm) => farm.sow(bed, crop));
+        GameAudio.instance.play(Sfx.plant);
+        setState(() {
+          _news = null;
+          _burst(at, const Color(0xFF7A4E2A));
+        });
+      case _Can() when _farm.canWater(bed):
+        change((farm) => farm.pour(bed));
+        GameAudio.instance.play(Sfx.water);
+        setState(() {
+          _news = null;
+          _burst(at, const Color(0xFF6CC8F0), falls: true);
+        });
+      case _:
+    }
+  }
+
+  /// A tap picks the fitting tool by itself.
+  void _tapBed(int bed) {
+    if (_farm.beds[bed] != null) return _use(bed, const _Can());
+    final chosen = _chosen;
+    final crop = chosen is _Seeds && _farm.seedsOf(chosen.crop) > 0
+        ? chosen.crop
+        : Crop.values.where((c) => _farm.seedsOf(c) > 0).firstOrNull;
+    if (crop != null) _use(bed, _Seeds(crop));
+  }
+
+  void _carry(_Tool tool, Offset global) {
+    final stage = _stage.currentContext!.findRenderObject()! as RenderBox;
+    final at = stage.globalToLocal(global);
+    setState(() {
+      _carried = tool;
+      _at = at;
+    });
+    final bed = _beds.indexWhere((rect) => rect.contains(at));
+    if (bed == _over) return;
+    _over = bed;
+    if (bed != -1) _use(bed, tool);
+  }
+
+  void _letGo() => setState(() {
+    _carried = null;
+    _over = null;
+  });
+
+  Future<void> _job() async {
+    final finished = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => JobScreen(store: widget.store)),
+    );
+    if (!mounted) return;
+    GameAudio.instance.music(Music.camp);
+    setState(() => _news = null);
+    if (finished ?? false) _expectPlane();
+  }
+
+  void _build(Building building) {
+    widget.store.update((now) => now.build(building));
+    GameAudio.instance
+      ..play(Sfx.coins)
+      ..play(Sfx.freed);
+    setState(() {
+      _news = switch (building) {
+        Building.library =>
+          'Kütüphanemiz açıldı! Sisli sayfaları burada okuruz.',
+        Building.barracks => 'Kışla hazır! Okçu ve Kalkancı artık yanımızda.',
+        Building.canteen =>
+          'Yemekhane açıldı! ${Building.mealFood} yiyecek toplayınca halka '
+              'sofra kurarız.',
+        Building.mill => 'Değirmen dönüyor! Artık ekinler altın da getirir.',
+      };
+    });
+  }
+
+  void _serve() {
+    widget.store.update((now) => now.serve());
+    GameAudio.instance.play(Sfx.victory);
+    _feastOver?.cancel();
+    if (!_still) {
+      _feastOver = Timer(const Duration(seconds: 6), () {
+        if (mounted) setState(() => _feast = false);
+      });
+    }
+    setState(() {
+      _feast = !_still;
+      _news =
+          'Afiyet olsun! ${Building.mealVillagers} köylü doydu ve ordumuza '
+          'katıldı.';
+    });
+  }
+
+  Future<void> _practice(FoggyPage page) async {
+    final learned = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => PracticeScreen(store: widget.store, page: page),
+      ),
+    );
+    if (!mounted) return;
+    GameAudio.instance.music(Music.camp);
+    setState(() {
+      _news = switch (learned) {
+        true => 'Sayfa aydınlandı! Bu konu artık sende.',
+        false => 'Aferin! İki gün sonra bir kez daha bakarsak sayfa açılacak.',
+        null => 'Olsun. Bu sayfaya yarın yeniden bakarız.',
+      };
+    });
+  }
+
+  /// The next useful thing to do.
+  String get _advice {
+    final thirsty = _farm.beds.any((plant) => plant != null && !plant.ripe);
+    return _plane.isAnimating || _drop.isAnimating
+        ? 'Bak, uçak geliyor! Bize tohum getiriyor.'
+        : _landed
+        ? 'Uçak bize tohum getirdi! Sandığa dokun.'
+        : _farm.beds.any((plant) => plant?.ripe ?? false)
+        ? 'Ekinler olgunlaştı! Dokun ve topla.'
+        : _progress.canServe
+        ? 'Yiyeceğimiz yeter Komutanım. Yemekhanede sofra kuralım!'
+        : thirsty && _farm.water > 0
+        ? 'Fidanlar susadı. Su kabını tut, üstlerinde gezdir!'
+        : _farm.seeds.values.any((n) => n > 0) && _farm.beds.contains(null)
+        ? 'Tohumu tut, toprağın üstünde gezdir!'
+        : thirsty
+        ? 'Suyumuz bitti. Her doğru cevap bir damla su getirir.'
+        : Building.values.any(_progress.canBuild)
+        ? 'Altınımız birikti. Yeni bir bina kuralım mı?'
+        : 'Panodaki köy işlerini yapalım. Hem altın hem tohum kazanırız!';
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Palette.deep,
+    body: LayoutBuilder(
+      builder: (_, box) => AnimatedBuilder(
+        animation: Listenable.merge([_clock, _plane, _drop]),
+        builder: (_, _) => _village(box.biggest),
+      ),
+    ),
+  );
+
+  static const _picture = Size(1742, 972);
+
+  Widget _village(Size size) {
+    final Size(width: w, height: h) = size;
+    // The ground is a picture; heights are given as parts of it.
+    final tall = max(h, w * _picture.height / _picture.width);
+    double y(double part) => part * tall - (tall - h) * .75;
+
+    final house = min(h * .37, w * .17);
+    final bed = min(w * .137, h * .32);
+    final tray = min(66.0, h * .19);
+    final bedTop = h - tray - 4 - BedPicture.heightFor(bed);
+    final left = (w - bed * Farm.bedCount * 1.03) / 2;
+    _beds = [
+      for (var i = 0; i < Farm.bedCount; i++)
+        Rect.fromLTWH(
+          left + i * bed * 1.03,
+          bedTop,
+          bed,
+          BedPicture.heightFor(bed),
+        ),
+    ];
+    final crate = Offset(w * .575, y(.645));
+    const places = {
+      Building.library: .105,
+      Building.barracks: .285,
+      Building.canteen: .69,
+      Building.mill: .88,
+    };
+    return Stack(
+      key: _stage,
+      fit: StackFit.expand,
+      children: [
+        Image.asset(
+          'assets/images/village.webp',
+          fit: BoxFit.cover,
+          alignment: const Alignment(0, .5),
+          excludeFromSemantics: true,
+        ),
+        for (final MapEntry(key: building, value: x) in places.entries)
+          Positioned(
+            left: w * x - house / 2,
+            top: y(.635) - house * .94,
+            width: house,
+            height: house,
+            child: _house(building),
+          ),
+        Positioned(
+          left: w * .47 - house * .36,
+          top: y(.655) - house * .72,
+          width: house * .72,
+          height: house * .72,
+          child: _board(),
+        ),
+        IgnorePointer(
+          child: CustomPaint(
+            painter: VillagersPainter(
+              seconds: _clock.value * 60,
+              count: min(14, 3 + _progress.army ~/ 12),
+              road: y(.66),
+              feast: _feast ? w * places[Building.canteen]! : null,
+            ),
+          ),
+        ),
+        for (final MapEntry(key: building, value: x) in places.entries)
+          Positioned(
+            left: w * x - house / 2,
+            top: y(.635) - house * .94,
+            width: house,
+            height: house,
+            child: _sign(building),
+          ),
+        Positioned(
+          left: w * .47 - house * .36,
+          top: y(.655) - house * .72,
+          width: house * .72,
+          height: house * .72,
+          child: IgnorePointer(
+            child: ExcludeSemantics(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: FittedBox(child: _tag('Köy işleri', bright: true)),
+              ),
+            ),
+          ),
+        ),
+        for (final (i, rect) in _beds.indexed)
+          Positioned.fromRect(rect: rect, child: _bed(i, bed)),
+        if (_landed)
+          Positioned(
+            left: crate.dx - house * .24,
+            top: crate.dy - house * .42,
+            width: house * .48,
+            height: house * .48,
+            child: _crate(crate),
+          ),
+        IgnorePointer(child: CustomPaint(painter: BurstPainter(_bursts, _now))),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: tray,
+          child: _tray(tray),
+        ),
+        SafeArea(
+          minimum: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: Align(alignment: Alignment.topCenter, child: _hud()),
+        ),
+        if (_plane.isAnimating) _flight(size),
+        if (_drop.isAnimating) _parachute(size, crate, house),
+        if (_carried case final tool?) _inHand(tool, bed),
+      ],
+    );
+  }
+
+  Widget _hud() => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      IconButton(
+        tooltip: 'Kampa dön',
+        onPressed: () => Navigator.of(context).pop(),
+        style: IconButton.styleFrom(
+          backgroundColor: const Color(0xD90D242B),
+          foregroundColor: Palette.paper,
+          minimumSize: const Size(48, 48),
+        ),
+        icon: const Icon(Icons.arrow_back_rounded),
+      ),
+      const SizedBox(width: 10),
+      Expanded(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 78),
+          child: SingleChildScrollView(child: CrowSays(_news ?? _advice)),
+        ),
+      ),
+      const SizedBox(width: 10),
+      CountChip(Icons.paid_rounded, _progress.gold, 'altın'),
+      const SizedBox(width: 6),
+      CountChip(Icons.restaurant_rounded, _farm.food, 'yiyecek'),
+    ],
+  );
+
+  Widget _tappable({
+    required String label,
+    required VoidCallback? onTap,
+    required Widget child,
+  }) => Semantics(
+    button: true,
+    label: label,
+    enabled: onTap != null,
+    excludeSemantics: true,
+    onTap: onTap,
+    child: MouseRegion(
+      cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: child,
+      ),
+    ),
+  );
+
+  Widget _house(Building building) {
+    final built = _progress.buildings.contains(building);
+    return _tappable(
+      label: built
+          ? building.label
+          : '${building.label}, ${building.price} altın',
+      onTap: () => _visit(building),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Opacity(
+              opacity: built ? 1 : .42,
+              child: building == Building.mill
+                  ? SheetPicture(
+                      'mill_frames',
+                      columns: 8,
+                      column: built ? (_clock.value * 480).floor() % 8 : 0,
+                    )
+                  : Image.asset(
+                      'assets/images/${building.name}.webp',
+                      excludeFromSemantics: true,
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Name or price, in front of the villagers.
+  Widget _sign(Building building) {
+    final built = _progress.buildings.contains(building);
+    final ready = _progress.canBuild(building);
+    final news =
+        built &&
+        switch (building) {
+          Building.library => _progress.pages.any(
+            (page) => page.due <= widget.store.today(),
+          ),
+          Building.canteen => _progress.canServe,
+          _ => false,
+        };
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: Align(
+          alignment: const Alignment(0, .98),
+          child: FittedBox(
+            child: _tag(
+              built ? building.label : '${building.price} altın',
+              icon: built ? null : Icons.construction_rounded,
+              bright: ready || news,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tag(String text, {IconData? icon, bool bright = false}) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+    decoration: BoxDecoration(
+      color: bright ? Palette.lamp : const Color(0xE00D242B),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 15, color: bright ? Palette.ink : Palette.paper),
+          const SizedBox(width: 4),
+        ],
+        Text(
+          text,
+          textScaler: TextScaler.noScaling,
+          style: TextStyle(
+            fontSize: 14,
+            height: 1.3,
+            fontWeight: FontWeight.w800,
+            color: bright ? Palette.ink : Palette.paper,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _board() => _tappable(
+    label: 'Köy işleri',
+    onTap: _job,
+    child: Stack(
+      children: [
+        Positioned.fill(
+          child: Image.asset(
+            'assets/images/job_board.webp',
+            excludeFromSemantics: true,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _bed(int i, double width) {
+    final plant = _farm.beds[i];
+    return _tappable(
+      label: switch (plant) {
+        null => '${i + 1}. tarla, boş',
+        Plant(ripe: true) => '${i + 1}. tarla, ${plant.crop.label}, toplanacak',
+        _ => '${i + 1}. tarla, ${plant.crop.label}, su bekliyor',
+      },
+      onTap: () => _tapBed(i),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          BedPicture(plant: plant, width: width),
+          if (plant != null)
+            Positioned(
+              right: width * .02,
+              bottom: 0,
+              child: Icon(
+                plant.ripe
+                    ? Icons.shopping_basket_rounded
+                    : Icons.water_drop_rounded,
+                size: 22,
+                color: plant.ripe ? Palette.lamp : const Color(0xFF8AD8FF),
+                shadows: const [Shadow(blurRadius: 5)],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _crate(Offset at) => _tappable(
+    label: 'Tohum sandığını aç',
+    onTap: () => _open(at),
+    child: Transform.translate(
+      offset: Offset(0, -6 * sin(_clock.value * 60 * 4).abs()),
+      child: Image.asset(
+        'assets/images/crate.webp',
+        excludeFromSemantics: true,
+      ),
+    ),
+  );
+
+  Widget _tray(double height) => Center(
+    child: Container(
+      margin: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xD90D242B),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0x66FFC145), width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final crop in Crop.values)
+            _tool(
+              _Seeds(crop),
+              '${crop.label} tohumu',
+              _farm.seedsOf(crop),
+              height,
+              SheetPicture('seeds', columns: 4, column: crop.index),
+            ),
+          Container(
+            width: 2,
+            height: height * .5,
+            margin: const EdgeInsets.symmetric(horizontal: 8),
+            color: const Color(0x55FFC145),
+          ),
+          _tool(
+            const _Can(),
+            'Su kabı',
+            _farm.water,
+            height,
+            Image.asset(
+              'assets/images/watering_can.webp',
+              excludeFromSemantics: true,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _tool(
+    _Tool tool,
+    String label,
+    int count,
+    double height,
+    Widget picture,
+  ) {
+    final chosen = _chosen == tool;
+    return Semantics(
+      button: true,
+      selected: chosen,
+      label: '$label, $count tane',
+      excludeSemantics: true,
+      onTap: () => setState(() => _chosen = tool),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() {
+          GameAudio.instance.play(Sfx.tap);
+          _chosen = tool;
+        }),
+        onPanStart: count == 0 ? null : (d) => _carry(tool, d.globalPosition),
+        onPanUpdate: count == 0 ? null : (d) => _drag(tool, d.globalPosition),
+        onPanEnd: count == 0 ? null : (_) => _letGo(),
+        onPanCancel: count == 0 ? null : _letGo,
+        child: Container(
+          width: max(50, height * 1.05),
+          height: max(48, height - 8),
+          decoration: BoxDecoration(
+            color: chosen ? const Color(0x40FFC145) : null,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                right: 8,
+                child: Opacity(
+                  opacity: count == 0 ? .35 : 1,
+                  child: Center(
+                    child: AspectRatio(aspectRatio: 1, child: picture),
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 0,
+                bottom: 2,
+                child: _tag('$count', bright: count > 0),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The tool stays in the hand even when its last seed is gone.
+  void _drag(_Tool tool, Offset global) {
+    if (_carried != null) _carry(tool, global);
+  }
+
+  Widget _inHand(_Tool tool, double size) => Positioned(
+    left: _at.dx - size * .5,
+    top: _at.dy - size * .85,
+    width: size * .9,
+    height: size * .9,
+    child: IgnorePointer(
+      child: switch (tool) {
+        _Seeds(:final crop) => SheetPicture(
+          'seeds',
+          columns: 4,
+          column: crop.index,
+        ),
+        _Can() => Transform.rotate(
+          angle: .45,
+          child: Image.asset(
+            'assets/images/watering_can.webp',
+            excludeFromSemantics: true,
+          ),
+        ),
+      },
+    ),
+  );
+
+  Offset _planeAt(Size size, double t) => Offset(
+    size.width * (-.25 + t * 1.6),
+    size.height * (.27 - .10 * sin(t * pi)),
+  );
+
+  Widget _flight(Size size) {
+    final width = size.height * .46;
+    final at = _planeAt(size, _plane.value);
+    return Positioned(
+      left: at.dx - width / 2,
+      top: at.dy - width * .35,
+      width: width,
+      height: width * .7,
+      child: IgnorePointer(
+        child: Transform.rotate(
+          angle: (_plane.value - .5) * .16 + sin(_clock.value * 60 * 3) * .03,
+          child: SheetPicture(
+            'plane_frames',
+            columns: 4,
+            column: (_clock.value * 60 * 24).floor() % 4,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _parachute(Size size, Offset ground, double house) {
+    final t = _drop.value;
+    final from = _planeAt(size, .5) + Offset(0, size.height * .04);
+    final width = house * .85;
+    final x = from.dx + (ground.dx - from.dx) * Curves.easeOut.transform(t);
+    final y = from.dy + (ground.dy - width * .28 - from.dy) * t;
+    return Positioned(
+      left: x - width / 2,
+      top: y - width / 2,
+      width: width,
+      height: width,
+      child: IgnorePointer(
+        child: Transform.scale(
+          scale: min(1, .3 + t * 4),
+          child: Transform.rotate(
+            angle: sin(t * 9) * .16 * (1 - t),
+            child: Image.asset(
+              'assets/images/crate_air.webp',
+              excludeFromSemantics: true,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Opens the panel of a building.
+  Future<void> _visit(Building building) async {
+    GameAudio.instance.play(Sfx.tap);
+    final action = await showDialog<VoidCallback>(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: GamePanel(
+            child: _panel(building, (act) => Navigator.of(context).pop(act)),
+          ),
+        ),
+      ),
+    );
+    if (mounted) action?.call();
+  }
+
+  Widget _panel(Building building, void Function(VoidCallback) choose) {
+    final built = _progress.buildings.contains(building);
+    final missing = building.price - _progress.gold;
+    return Row(
+      children: [
+        Expanded(
+          flex: 4,
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: building == Building.mill
+                ? const SheetPicture('mill_frames', columns: 8)
+                : Image.asset(
+                    'assets/images/${building.name}.webp',
+                    excludeFromSemantics: true,
+                  ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          flex: 6,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        building.label,
+                        style: const TextStyle(
+                          fontSize: 25,
+                          height: 1.2,
+                          fontWeight: FontWeight.w800,
+                          color: Palette.lamp,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Kapat',
+                      color: Palette.paper,
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+                if (built)
+                  ...switch (building) {
+                    Building.library => _pages(choose),
+                    Building.barracks => _units(),
+                    Building.canteen => _meal(choose),
+                    Building.mill => [_text(building.purpose)],
+                  }
+                else ...[
+                  _text(building.purpose),
+                  const SizedBox(height: 10),
+                  GameButton.text(
+                    '${building.price} altına kur',
+                    sound: null,
+                    onTap: _progress.canBuild(building)
+                        ? () => choose(() => _build(building))
+                        : null,
+                  ),
+                  if (missing > 0) ...[
+                    const SizedBox(height: 6),
+                    _text(
+                      '$missing altın daha gerek. Köy işleri altın kazandırır.',
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _text(String text) =>
+      Text(text, style: const TextStyle(fontSize: 16.5, height: 1.3));
+
+  List<Widget> _meal(void Function(VoidCallback) choose) => [
+    _text(
+      'Bir sofra ${Building.mealFood} yiyecek ister. Sende ${_farm.food} var. '
+      'Her sofradan sonra ${Building.mealVillagers} köylü orduya katılır.',
+    ),
+    const SizedBox(height: 10),
+    GameButton.text(
+      'Sofra kur',
+      sound: null,
+      onTap: _progress.canServe ? () => choose(_serve) : null,
+    ),
+  ];
+
+  List<Widget> _units() => [
+    for (final unit in Unit.values)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: _text('${unit.label}: ${unit.power}.'),
+      ),
+    const Text(
+      'Her bölgede birer kez çağırabilirsin.',
+      style: TextStyle(fontSize: 15, height: 1.3, color: Palette.fog),
+    ),
+  ];
+
+  List<Widget> _pages(void Function(VoidCallback) choose) {
+    final today = widget.store.today();
+    final pages = [..._progress.pages]..sort((a, b) => a.due - b.due);
+    if (pages.isEmpty) {
+      return [
+        _text(
+          'Sisli sayfa yok. Bilemediğin bir konu olursa burada seni bekler.',
+        ),
+      ];
+    }
+    return [
+      for (final page in pages)
+        if (castleById(page.castleId) != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: GameButton(
+              onTap: page.due <= today
+                  ? () => choose(() => _practice(page))
+                  : null,
+              color: page.due <= today ? Palette.lamp : Palette.fog,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Column(
+                children: [
+                  Text(
+                    page.topic,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(switch (page.due - today) {
+                    <= 0 => 'Şimdi aydınlat',
+                    1 => 'Yarın yeniden',
+                    final days => '$days gün sonra',
+                  }, style: const TextStyle(fontSize: 14)),
+                ],
+              ),
+            ),
+          ),
+    ];
+  }
+}

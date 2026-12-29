@@ -6,10 +6,15 @@ an item in the same pull request that finishes it.
 
 ## Game rules that must not change
 
+- The field never withers and never waits for the clock, so nothing calls the
+  child back to the game.
 - No time pressure, no chat, no ads, no purchases and no personal data.
 - Mistakes teach: a hint and a second try first, then a short solution.
 - Soldiers and freed land are never taken away. A wrong answer costs 1 gold and
   gold never drops below zero.
+- A region is won in a fight with its guardian, usually 5 or 6 questions, never
+  with a single answer. The guardian's wounds are saved.
+- Questions match the school year the player chose.
 - Nobody dies. The enemy is a fog that makes people forget, not other people.
 - Hard questions stay open to everyone.
 - Everything the player reads is in Turkish. Code, docs and commits are in
@@ -47,6 +52,12 @@ an item in the same pull request that finishes it.
 11. [x] App icon, launch screen and accessibility checks. Speed still has to be
     measured on real phones, see below
 12. [x] A final full playthrough and bug fixes
+13. [x] A guardian for every region, beaten over several questions
+14. [x] A school year question at the start, and four castles each for years 6, 7
+    and 8
+15. [x] Fights by hand: the player pushes the army and wipes the fog away
+16. [x] A village with a canteen and a mill, a field to sow, water and pick, jobs
+    for gold, and a plane that brings seeds
 
 ## To do
 
@@ -55,12 +66,12 @@ out of them first.
 
 ## Needs a person
 
-- [ ] Teacher approval of all questions
+- [ ] Teacher approval of all questions, years 5 to 8
 - [ ] A test on real phones, including an older one
 - [ ] Terms of use for the generated pictures, and the final licence choice
 - [ ] Pictures for the bridge engineer, Kesir Köprüsü and Sözvadi
 - [ ] A name for the store, a signing key and a store account
-- [ ] A trial with 5–10 fifth graders, with their parents' permission
+- [ ] A trial with 5–10 children, with their parents' permission
 
 ## Ideas for the second chapter
 

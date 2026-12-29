@@ -7,6 +7,7 @@ import 'pickers.dart';
 /// teacher approval.
 final fractionCastle = Castle(
   id: 'math5-fraction-bridge',
+  grade: 5,
   map: 'fraction',
   name: 'Kesir Köprüsü',
   region: 'Sayıtaş Dağları',

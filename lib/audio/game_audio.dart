@@ -18,7 +18,10 @@ enum Sfx {
   arrow('arrow', .8),
   shield('shield', .8),
   darkness('darkness', .9),
-  freed('freed', .9);
+  freed('freed', .9),
+  plane('plane', .8),
+  water('water', .8),
+  plant('plant', .9);
 
   const Sfx(this.file, this.volume);
 

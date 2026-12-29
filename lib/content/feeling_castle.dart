@@ -7,6 +7,7 @@ import 'pickers.dart';
 /// approval.
 final feelingCastle = Castle(
   id: 'turkish5-feeling-garden',
+  grade: 5,
   map: 'feelings',
   name: 'Duygu Bahçesi',
   region: 'Sözvadi',

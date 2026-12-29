@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
 import '../domain/battle.dart';
-import '../domain/question.dart';
 import 'conquest_map.dart';
 import 'duel_view.dart';
 import 'game_widgets.dart';
@@ -35,11 +34,16 @@ class _BattleScreenState extends State<BattleScreen>
 
   Battle get _battle => widget.battle;
 
-  var _from = 0.0;
-  var _to = 0.0;
+  late double _from = _battle.steps.toDouble();
+  late double _to = _from;
   var _duel = false;
   late int _armyShown = _battle.army;
-  String _news = 'Hangi bölgeye yürüyelim? Zor soru daha çok bölge kurtarır!';
+  late String _news = _battle.guardianLeft < _battle.guardian
+      ? 'Muhafızın sisi hâlâ dağınık. Kaldığımız yerden vuralım!'
+      : _battle.steps == 0
+      ? 'Her bölgeyi bir sis muhafızı tutuyor. Onu yenersek bölge bizim!'
+      : 'Kurtardığımız topraklar yerinde duruyor. Sıradaki muhafız bizi '
+            'bekliyor!';
 
   /// No choices while the army marches, and no early peek at the result.
   var _marching = false;
@@ -47,11 +51,12 @@ class _BattleScreenState extends State<BattleScreen>
       _from + (_to - _from) * Curves.easeInOut.transform(_march.value);
 
   /// Plays once whenever the army enters a new region.
-  var _entered = 0;
+  late int _entered;
 
   @override
   void initState() {
     super.initState();
+    _entered = _battle.steps;
     GameAudio.instance.music(Music.map);
     _march.addListener(() {
       if (!_marching) return;
@@ -78,13 +83,17 @@ class _BattleScreenState extends State<BattleScreen>
     super.dispose();
   }
 
-  void _choose(Difficulty difficulty) => setState(() {
-    _battle.choose(difficulty);
+  void _fight() => setState(() {
+    _tries++;
     _duel = true;
     GameAudio.instance.music(Music.question);
   });
 
+  /// Counts fights and riddles, so each gets a view of its own.
+  var _tries = 0;
+
   void _openGate() => setState(() {
+    _tries++;
     _battle.openGate();
     _duel = true;
     GameAudio.instance.music(Music.question);
@@ -114,7 +123,7 @@ class _BattleScreenState extends State<BattleScreen>
           : _battle.atGate
           ? 'Kale kapısına vardık!$recruits Kapının ardından bir '
                 'fısıltı geliyor…'
-          : '${gained.round()} bölge aydınlandı!$recruits Sıradaki neresi?';
+          : 'Muhafız dağıldı, bölge aydınlandı!$recruits';
     });
     if (still) {
       setState(() => _march.value = 1);
@@ -135,24 +144,20 @@ class _BattleScreenState extends State<BattleScreen>
   }
 
   void _afterSolution() => setState(() {
-    _battle.continueAfterSolution();
+    if (_battle.phase == BattlePhase.solution) {
+      _battle.continueAfterSolution();
+    }
     GameAudio.instance.music(Music.map);
     _duel = false;
     _news = _battle.atGate
         ? 'Kapı açılmadı. Yeni bir bilmece dinleyelim!'
-        : 'Bu konu birazdan yeniden karşımıza çıkacak, o zaman hazırız!';
+        : 'Muhafız bizi geri püskürttü.';
   });
 
-  /// Each selectable region with the easiest difficulty that wins it.
-  Map<int, Difficulty> get _targets {
-    if (_battle.phase != BattlePhase.choosing || _marching) return {};
-    final result = <int, Difficulty>{};
-    for (final d in Difficulty.values) {
-      final region = _battle.steps + d.steps;
-      if (region <= BattleRules.pathLength) result[region] = d;
-    }
-    return result;
-  }
+  void _regroup() => setState(() {
+    _battle.regroup();
+    _news = 'Kalkanlar onarıldı. Bu kez onu yeneceğiz!';
+  });
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -164,9 +169,13 @@ class _BattleScreenState extends State<BattleScreen>
           duration: pace(context, 350),
           child: _duel
               ? DuelView(
-                  key: ObjectKey(_battle.question),
+                  key: ValueKey(_tries),
                   battle: _battle,
-                  onAnswered: widget.onChanged,
+                  onAnswered: (result) {
+                    widget.onChanged?.call(result);
+                    // Shields and gold are shown above the fight.
+                    setState(() {});
+                  },
                   onWon: _celebrate,
                   onContinue: _afterSolution,
                 )
@@ -192,7 +201,6 @@ class _BattleScreenState extends State<BattleScreen>
   );
 
   Widget _mapView() {
-    final targets = _targets;
     final choosing = _battle.phase == BattlePhase.choosing && !_marching;
     return SizedBox.expand(
       key: const ValueKey('map'),
@@ -207,17 +215,11 @@ class _BattleScreenState extends State<BattleScreen>
               army: _armyShown,
               rightInset: _panelWidth,
               targets: {
-                if (_battle.atGate && choosing) ConquestMap.gate: '?',
-                for (final MapEntry(key: r, value: d) in targets.entries)
-                  r: '+${d.steps}',
+                if (choosing)
+                  _battle.atGate ? ConquestMap.gate : _battle.steps + 1:
+                      _battle.atGate ? '?' : 'Savaş',
               },
-              onTarget: (region) {
-                if (targets[region] case final d?) {
-                  _choose(d);
-                } else if (region == ConquestMap.gate) {
-                  _openGate();
-                }
-              },
+              onTarget: (_) => _battle.atGate ? _openGate() : _fight(),
             ),
           ),
           SafeArea(
@@ -266,14 +268,24 @@ class _BattleScreenState extends State<BattleScreen>
         'Kapıdaki bilmeceyi dinle',
         onTap: _marching ? null : _openGate,
       )
-    else
-      for (final d in Difficulty.values) ...[
-        if (d != Difficulty.easy) const SizedBox(height: 6),
-        _DifficultyCard(
-          difficulty: d,
-          onTap: _marching ? null : () => _choose(d),
+    else ...[
+      Text(
+        'Bölge ${_battle.steps + 1} / ${BattleRules.pathLength}',
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 19,
+          fontWeight: FontWeight.w800,
+          color: Palette.lamp,
         ),
-      ],
+      ),
+      const SizedBox(height: 6),
+      GameButton.text(
+        _battle.guardianLeft < _battle.guardian
+            ? 'Savaşa devam'
+            : 'Muhafızla savaş',
+        onTap: _marching ? null : _fight,
+      ),
+    ],
   ];
 
   List<Widget> _won() => [
@@ -302,11 +314,13 @@ class _BattleScreenState extends State<BattleScreen>
 
   List<Widget> _lost() => [
     const CrowSays(
-      'Kalkanlarımız bitti Komutanım. Kampta biraz dinlenip yeniden deneriz. '
-      'Altınların sende kalıyor!',
+      'Kalkanlarımız bitti, geri çekildik Komutanım. Kurtardığımız bölgeler '
+      've altınlar bizde kaldı!',
     ),
     ..._foggyPages(),
     const SizedBox(height: 14),
+    GameButton.text('Yeniden dene', onTap: _regroup),
+    const SizedBox(height: 8),
     _campButton(),
   ];
 
@@ -323,56 +337,6 @@ class _BattleScreenState extends State<BattleScreen>
 
   Widget _campButton() =>
       GameButton.text('Kampa dön', onTap: () => Navigator.of(context).pop());
-}
-
-class _DifficultyCard extends StatelessWidget {
-  const _DifficultyCard({required this.difficulty, required this.onTap});
-
-  final Difficulty difficulty;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) => GameButton(
-    onTap: onTap,
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-    color: switch (difficulty) {
-      Difficulty.easy => const Color(0xFF7CC576),
-      Difficulty.medium => Palette.lamp,
-      Difficulty.hard => const Color(0xFFF08A5D),
-    },
-    child: Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 4,
-      children: [
-        SizedBox(
-          width: 122,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              children: [
-                Text(
-                  difficulty.label,
-                  style: const TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(width: 6),
-                for (var i = 0; i < difficulty.steps; i++)
-                  const Icon(Icons.flag_rounded, size: 20, color: Palette.ink),
-              ],
-            ),
-          ),
-        ),
-        Text(
-          '${difficulty.steps} bölge, ${difficulty.gold} altın',
-          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
-        ),
-      ],
-    ),
-  );
 }
 
 class _TopBar extends StatelessWidget {

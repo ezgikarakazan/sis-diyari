@@ -1,0 +1,291 @@
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../domain/farm.dart';
+import 'sprites.dart';
+import 'theme.dart';
+
+/// One picture out of a sheet of equally sized ones.
+class SheetPicture extends StatelessWidget {
+  const SheetPicture(
+    this.name, {
+    required this.columns,
+    this.rows = 1,
+    this.column = 0,
+    this.row = 0,
+    super.key,
+  });
+
+  final String name;
+  final int columns;
+  final int rows;
+  final int column;
+  final int row;
+
+  static double _align(int index, int count) =>
+      count == 1 ? 0 : -1 + 2 * index / (count - 1);
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (_, box) {
+      final width = box.maxWidth * columns;
+      final height = box.maxHeight * rows;
+      return ClipRect(
+        child: OverflowBox(
+          minWidth: width,
+          maxWidth: width,
+          minHeight: height,
+          maxHeight: height,
+          alignment: Alignment(_align(column, columns), _align(row, rows)),
+          child: Image.asset(
+            'assets/images/$name.webp',
+            fit: BoxFit.fill,
+            gaplessPlayback: true,
+            excludeFromSemantics: true,
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// A bed of the field with whatever grows in it. The box is as wide as the bed
+/// and tall enough for a sunflower.
+class BedPicture extends StatelessWidget {
+  const BedPicture({required this.plant, required this.width, super.key});
+
+  final Plant? plant;
+  final double width;
+
+  /// The height of the box, and where the soil lies in it.
+  static double heightFor(double width) => width * .95;
+  static const _soil = .74;
+
+  @override
+  Widget build(BuildContext context) {
+    final height = heightFor(width);
+    final crop = width * .80;
+    final still = MediaQuery.disableAnimationsOf(context);
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: 0,
+            width: width,
+            height: width / 2,
+            top: height * _soil - width / 4,
+            child: Image.asset(
+              'assets/images/soil.webp',
+              excludeFromSemantics: true,
+            ),
+          ),
+          if (plant case final plant?)
+            Positioned(
+              left: (width - crop) / 2,
+              width: crop,
+              height: crop,
+              // The plants stand at 71% of their picture.
+              top: height * _soil - crop * .71,
+              child: TweenAnimationBuilder<double>(
+                key: ValueKey((plant.crop, plant.stage)),
+                tween: Tween(begin: still ? 1 : .3, end: 1),
+                duration: Duration(milliseconds: still ? 0 : 900),
+                curve: Curves.elasticOut,
+                builder: (_, t, child) => Transform.scale(
+                  scale: t,
+                  alignment: const Alignment(0, .42),
+                  child: child,
+                ),
+                child: SheetPicture(
+                  'crops',
+                  columns: 3,
+                  rows: Crop.values.length,
+                  column: plant.stage,
+                  row: plant.crop.index,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Villagers out on the road, or cheering around a meal.
+class VillagersPainter extends CustomPainter {
+  VillagersPainter({
+    required this.seconds,
+    required this.count,
+    required this.road,
+    required this.feast,
+  });
+
+  /// Seconds within the current minute.
+  final double seconds;
+  final int count;
+
+  /// Height of the road.
+  final double road;
+
+  /// Where everyone gathers to eat, if there is a meal.
+  final double? feast;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final batch = SpriteBatch(SpriteSheet.soldiers);
+    final height = size.height * .21;
+    final shadow = Paint()
+      ..color = Colors.black.withValues(alpha: .22)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
+    final people = [
+      for (var i = 0; i < count; i++)
+        if (feast case final feast?)
+          (
+            feast + (scatter(i, 51) - .5) * size.width * .26,
+            road + (scatter(i, 52) - .2) * size.height * .05,
+            Move.cheer,
+            i,
+          )
+        else if (i.isEven)
+          (
+            // Once around in a minute, so that the loop does not show.
+            (scatter(i, 53) + seconds / 60 * (1 + i % 3)) %
+                    1 *
+                    (size.width + height * 2) -
+                height,
+            road + scatter(i, 54) * size.height * .035,
+            Move.run,
+            i,
+          )
+        else
+          (
+            size.width * (.05 + scatter(i, 55) * .9),
+            road - scatter(i, 56) * size.height * .015,
+            Move.idle,
+            i,
+          ),
+    ]..sort((a, b) => a.$2.compareTo(b.$2));
+    for (final (x, y, move, i) in people) {
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(x, y),
+          width: height * .28,
+          height: height * .08,
+        ),
+        shadow,
+      );
+      batch.soldier(
+        soldierType(i),
+        move,
+        // Walkers do not hurry.
+        seconds * (move == Move.run ? .6 : 1) + scatter(i, 57) * 2,
+        Offset(x, y),
+        height,
+      );
+    }
+    batch.draw(canvas);
+  }
+
+  @override
+  bool shouldRepaint(VillagersPainter old) => true;
+}
+
+/// A short burst of drops, soil or sparks.
+class Burst {
+  const Burst(this.at, this.start, this.color, {this.falls = false});
+
+  final Offset at;
+
+  /// The village clock when it began.
+  final double start;
+  final Color color;
+
+  /// Drops fall down instead of flying off.
+  final bool falls;
+}
+
+class BurstPainter extends CustomPainter {
+  BurstPainter(this.bursts, this.now);
+
+  final List<Burst> bursts;
+  final double now;
+
+  static const life = .9;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final reach = size.height * .16;
+    for (final burst in bursts) {
+      final t = (now - burst.start) / life;
+      if (t < 0 || t >= 1) continue;
+      final paint = Paint()
+        ..color = burst.color.withValues(alpha: min(1, 2 - 2 * t));
+      for (var i = 0; i < 18; i++) {
+        final angle = i * 2.4;
+        final far = .35 + scatter(i, 61) * .65;
+        final offset = burst.falls
+            ? Offset(
+                cos(angle) * reach * .5 * far,
+                reach * (-1.0 + scatter(i, 62) * .5 + t * 1.5),
+              )
+            : Offset(
+                cos(angle) * reach * far * t,
+                -reach * far * sin(t * pi) * 1.1 + reach * .4 * t * t,
+              );
+        canvas.drawCircle(
+          burst.at + offset,
+          size.height * .010 * (1.2 - t * .7),
+          paint,
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(BurstPainter old) => true;
+}
+
+/// A dark chip with an icon and a number.
+class CountChip extends StatelessWidget {
+  const CountChip(this.icon, this.count, this.label, {super.key});
+
+  final IconData icon;
+  final int count;
+
+  /// What is counted, for screen readers.
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$count $label',
+    excludeSemantics: true,
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xD90D242B),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0x66FFC145), width: 1.5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 20, color: Palette.lamp),
+          const SizedBox(width: 5),
+          Text(
+            '$count',
+            style: const TextStyle(
+              fontSize: 17,
+              height: 1.2,
+              fontWeight: FontWeight.w800,
+              color: Palette.lamp,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}

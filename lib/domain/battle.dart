@@ -7,8 +7,19 @@ abstract final class BattleRules {
   static const pathLength = 8;
   static const startingShields = 3;
   static const wrongAnswerGold = 1;
-  static const secondChanceSteps = 1;
+
+  /// How much fog a correct second try takes from the guardian.
+  static const secondChancePower = 1;
+  static const regionGold = 15;
   static const riddleGold = 30;
+
+  /// The fog around each region's guardian. A medium question clears 3, so a
+  /// region takes about five or six questions and the last one eight.
+  static const guardians = [15, 15, 15, 15, 18, 18, 18, 24];
+
+  /// Up to this many questions missed twice still earn three or two stars.
+  static const missesForThreeStars = 5;
+  static const missesForTwoStars = 12;
 
   /// The army starts with this many villagers from the last camp.
   static const startingArmy = 10;
@@ -22,6 +33,16 @@ abstract final class BattleRules {
   /// Extra gold for clearing a page in the library.
   static const libraryGold = 10;
 
+  /// A village job: its questions, and the gold for finishing it.
+  static const jobQuestions = [
+    Difficulty.easy,
+    Difficulty.easy,
+    Difficulty.medium,
+    Difficulty.medium,
+    Difficulty.hard,
+  ];
+  static const jobGold = 5;
+
   /// How many recent answers the quiet difficulty adjustment looks at.
   static const recentAnswers = 5;
 }
@@ -30,7 +51,7 @@ enum BattlePhase { choosing, answering, solution, won, lost }
 
 enum AnswerResult { correct, hint, failed }
 
-/// Helpers from the army. Each can be used once per battle.
+/// Helpers from the army. Each can be used once in every region.
 enum Unit {
   archer('Okçu', 'Yanlış bir şıkkı eler'),
   shieldBearer('Kalkancı', 'Bir kalkan ekler');
@@ -41,13 +62,39 @@ enum Unit {
   final String power;
 }
 
+/// How far a siege has come, so it can go on another day.
+class Siege {
+  const Siege({
+    this.regions = 0,
+    this.hits = 0,
+    this.shields = BattleRules.startingShields,
+    this.missed = 0,
+  });
+
+  /// Regions freed so far.
+  final int regions;
+
+  /// Fog already taken from the guardian of the next region.
+  final int hits;
+  final int shields;
+
+  /// Questions missed twice since the siege began.
+  final int missed;
+
+  bool get started => regions > 0 || hits > 0 || missed > 0;
+}
+
 /// A single castle battle, independent of the UI.
+///
+/// Every region has a guardian made of fog. Each correct answer takes some of
+/// the fog away; when none is left, the army charges and the region is free.
 class Battle {
   Battle({
     required this.castle,
     required int gold,
     int army = BattleRules.startingArmy,
     int securedRegions = 0,
+    Siege siege = const Siege(),
     Set<Unit> units = const {},
     List<String> dueTopics = const [],
     List<bool> recent = const [],
@@ -57,6 +104,11 @@ class Battle {
        _army = army,
        _secured = securedRegions,
        _startGold = gold,
+       _steps = min(siege.regions, BattleRules.pathLength),
+       _hits = siege.hits,
+       _shields = siege.shields,
+       _missed = siege.missed,
+       _allUnits = {...units},
        _units = {...units},
        _recent = [...recent],
        _random = random ?? Random() {
@@ -69,15 +121,17 @@ class Battle {
   final Castle castle;
   final Random _random;
   final int _startGold;
+  final Set<Unit> _allUnits;
   final Set<Unit> _units;
   final List<bool> _recent;
 
   int _gold;
   int _army;
   int _secured;
-  int _steps = 0;
-  int _shields = BattleRules.startingShields;
-  int _missed = 0;
+  int _steps;
+  int _hits;
+  int _shields;
+  int _missed;
   int _asked = 0;
   BattlePhase _phase = BattlePhase.choosing;
   Difficulty? _difficulty;
@@ -93,6 +147,17 @@ class Battle {
   int get gold => _gold;
   int get goldChange => _gold - _startGold;
   int get steps => _steps;
+
+  /// The fog this region's guardian started with, and what is left of it.
+  int get guardian => atGate ? 1 : BattleRules.guardians[_steps];
+  int get guardianLeft => max(0, guardian - _hits);
+
+  /// Where to continue from next time. A castle that is won starts over.
+  Siege get siege => _phase == BattlePhase.won
+      ? const Siege()
+      : _shields == 0
+      ? Siege(regions: _steps, missed: _missed)
+      : Siege(regions: _steps, hits: _hits, shields: _shields, missed: _missed);
 
   /// The number of soldiers never goes down.
   int get army => _army;
@@ -124,10 +189,14 @@ class Battle {
   /// A topic the player has just learned for good, if any.
   String? get learnedTopic => _learned;
 
-  /// Every question missed twice costs a star, but a win always earns one.
-  int get stars => _phase == BattlePhase.won
-      ? max(1, BattleRules.startingShields - _missed)
-      : 0;
+  /// A win always earns at least one star.
+  int get stars => _phase != BattlePhase.won
+      ? 0
+      : _missed <= BattleRules.missesForThreeStars
+      ? 3
+      : _missed <= BattleRules.missesForTwoStars
+      ? 2
+      : 1;
 
   void choose(Difficulty difficulty) {
     _expect(_phase == BattlePhase.choosing && !atGate);
@@ -204,10 +273,26 @@ class Battle {
     return AnswerResult.failed;
   }
 
-  /// Returns to the battle, or to camp, once the solution has been read.
+  /// Returns to the battle, or retreats, once the solution has been read.
   void continueAfterSolution() {
     _expect(_phase == BattlePhase.solution);
     _phase = _shields > 0 ? BattlePhase.choosing : BattlePhase.lost;
+  }
+
+  /// Tries again after a retreat. Freed regions stay free, but the guardian has
+  /// gathered its fog again.
+  void regroup() {
+    _expect(_phase == BattlePhase.lost);
+    _hits = 0;
+    _rest();
+    _phase = BattlePhase.choosing;
+  }
+
+  void _rest() {
+    _shields = BattleRules.startingShields;
+    _units
+      ..clear()
+      ..addAll(_allUnits);
   }
 
   /// Gives back gold for a topic that is now learned.
@@ -232,16 +317,21 @@ class Battle {
       _phase = BattlePhase.won;
       return;
     }
-    final earned = _wrongChoices.isEmpty
-        ? difficulty.steps
-        : BattleRules.secondChanceSteps;
     _gold += difficulty.gold;
-    _steps = min(BattleRules.pathLength, _steps + earned);
+    _phase = BattlePhase.choosing;
+    if (atGate) return;
+    _hits += _wrongChoices.isEmpty
+        ? difficulty.power
+        : BattleRules.secondChancePower;
+    if (guardianLeft > 0) return;
+    _steps++;
+    _hits = 0;
+    _gold += BattleRules.regionGold;
+    _rest();
     if (_steps > _secured) {
-      _army += (_steps - _secured) * BattleRules.recruitsPerRegion;
+      _army += BattleRules.recruitsPerRegion;
       _secured = _steps;
     }
-    _phase = BattlePhase.choosing;
   }
 
   QuestionTemplate _pickTemplate(Difficulty difficulty) {

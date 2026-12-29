@@ -7,8 +7,9 @@ import 'theme.dart';
 
 /// The field where the army faces the fog creatures.
 ///
-/// [charge] is the second of the charge; at 0 both sides wait. Creatures are
-/// never struck: they dissolve when the army's light reaches them.
+/// [charge] is the second of the final charge and [raid] the second of a fight
+/// after a single right answer; at 0 both sides wait. Creatures are never
+/// struck: they dissolve when the army's light reaches them.
 class BattlefieldPainter extends CustomPainter {
   BattlefieldPainter({
     required this.seconds,
@@ -16,6 +17,8 @@ class BattlefieldPainter extends CustomPainter {
     required this.foggies,
     required this.light,
     this.charge = 0,
+    this.raid = 0,
+    this.standing = 0,
     this.shove = 0,
     this.enter = 1,
     this.ground = .60,
@@ -26,6 +29,10 @@ class BattlefieldPainter extends CustomPainter {
   final int foggies;
   final double light;
   final double charge;
+  final double raid;
+
+  /// How many creatures are left when the raid is over.
+  final int standing;
 
   /// The fog pushing the army back after a wrong answer, 0–1.
   final double shove;
@@ -36,9 +43,25 @@ class BattlefieldPainter extends CustomPainter {
   /// Height of the rearmost row.
   final double ground;
 
-  static const chargeSeconds = 5.0;
+  static const chargeSeconds = 6.6;
   static const clash = 1.45;
-  static const cheerFrom = 3.5;
+  static const cheerFrom = 5.0;
+
+  /// A raid: the army runs in and strikes and the guardian throws it back. At
+  /// [raidHold] the player wipes the fog away by hand, then the commander lands
+  /// the blow and everyone falls back.
+  static const raidSeconds = 4.3;
+  static const raidMeet = 1.2;
+  static const raidShove = 1.4;
+  static const raidHold = 2.2;
+  static const raidBlow = 2.7;
+  static const raidReturn = 3.4;
+
+  /// The guardian throwing the army back, 0–1.
+  static double shoveAt(double raid) => raid > raidShove && raid < raidHold
+      ? sin((raid - raidShove) / (raidHold - raidShove) * pi)
+      : 0;
+
   static const _rows = 6;
   static const _maxDrawn = 110;
 
@@ -108,6 +131,7 @@ class BattlefieldPainter extends CustomPainter {
         _flash(canvas, glow, at, t, scale);
       }
     }
+    if (raid > 0) _bolts(canvas, size);
     _dust(canvas, size);
   }
 
@@ -119,6 +143,7 @@ class BattlefieldPainter extends CustomPainter {
         w * (-.03 + spread * .33) -
         w * .45 * (1 - enter) -
         w * .05 * shove * (.6 + scatter(i, 8) * .8);
+    if (raid > 0) return _raiderAt(i, home, w);
     if (charge <= 0) {
       return (home, enter < 1 ? Move.run : Move.idle, 0);
     }
@@ -130,14 +155,66 @@ class BattlefieldPainter extends CustomPainter {
       return (x, charge < start ? Move.idle : Move.run, 0);
     }
     if (charge < cheerFrom + scatter(i, 2) * .3) {
-      final push = sin(charge * 7 + i) * w * .008 + (charge - clash) * w * .02;
+      final push = sin(charge * 7 + i) * w * .008 + (charge - clash) * w * .012;
       return (meet + push, Move.strike, 0);
     }
     return (
-      meet + (cheerFrom - clash) * w * .02,
+      meet + (cheerFrom - clash) * w * .012,
       Move.cheer,
       sin(charge * 8 + i * 1.3).abs() * .05,
     );
+  }
+
+  /// A soldier during a raid.
+  (double, Move, double) _raiderAt(int i, double home, double w) {
+    final start = .1 + scatter(i, 1) * .35;
+    // Not everyone finds room in front of the guardian.
+    final meet = w * (.40 + scatter(i, 2) * .30);
+    if (raid < start) return (home, Move.idle, 0);
+    final t = ((raid - start) / (raidMeet - .3)).clamp(0.0, 1.0);
+    if (t < 1) {
+      return (home + (meet - home) * Curves.easeIn.transform(t), Move.run, 0);
+    }
+    final shoved = shoveAt(raid - scatter(i, 3) * .08);
+    final leave = raidReturn + scatter(i, 4) * .2;
+    if (raid < leave) {
+      final push = sin(seconds * 8 + i) * w * .008;
+      return (
+        meet + push - shoved * w * (.06 + scatter(i, 5) * .05),
+        raid > raidBlow + .25 ? Move.cheer : Move.strike,
+        shoved * .16,
+      );
+    }
+    final back = ((raid - leave) / .65).clamp(0.0, 1.0);
+    return (
+      meet + (home - meet) * Curves.easeInOut.transform(back),
+      Move.idle,
+      sin(back * pi * 3).abs() * .10,
+    );
+  }
+
+  /// Light the army throws ahead of itself.
+  void _bolts(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..blendMode = BlendMode.plus
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 16; i++) {
+      final t = (raid - scatter(i, 41) * .7) / .55;
+      if (t <= 0 || t >= 1) continue;
+      Offset at(double t) => Offset(
+        size.width * (.12 + scatter(i, 42) * .2 + t * .52),
+        size.height * (.62 + scatter(i, 43) * .1 - sin(t * pi) * .26),
+      );
+      for (final (width, alpha) in const [(.022, .30), (.007, .95)]) {
+        canvas.drawLine(
+          at(max(0, t - .10)),
+          at(t),
+          paint
+            ..strokeWidth = size.height * width
+            ..color = Palette.lamp.withValues(alpha: alpha),
+        );
+      }
+    }
   }
 
   /// Position, hop and dissolve (0–1).
@@ -149,12 +226,28 @@ class BattlefieldPainter extends CustomPainter {
         w * .4 * (1 - enter) -
         w * .11 * shove * (.6 + scatter(i, 9) * .8);
     final idle = sin(seconds * 3.1 + i * 1.7).abs() * .05;
+    if (raid > 0) {
+      final near = Curves.easeInOut.transform(
+        ((raid - .3) / .9).clamp(0.0, 1.0) -
+            ((raid - raidReturn) / .7).clamp(0.0, 1.0),
+      );
+      final gone = i < standing
+          ? 0.0
+          : ((raid - raidBlow - scatter(i, 13) * .3) / .55).clamp(0.0, 1.0);
+      return (
+        home -
+            w * near * (.06 + scatter(i, 11) * .10) -
+            shoveAt(raid) * w * .03,
+        idle + near * sin(seconds * 11 + i).abs() * .10,
+        gone,
+      );
+    }
     if (charge <= 0) return (home, idle + shove * .08, 0);
     final meet = w * (.52 + scatter(i, 11) * .32);
     final t = ((charge - .3 - scatter(i, 12) * .2) / 1.05).clamp(0.0, 1.0);
     final x = home + (meet - home) * Curves.easeInQuad.transform(t);
     final hop = sin(charge * 11 + i).abs() * .13;
-    final pop = clash + .15 + 1.6 * ((i + scatter(i, 13)) / foggies);
+    final pop = clash + .15 + 3.0 * ((i + scatter(i, 13)) / foggies);
     return (x, hop, ((charge - pop) / .62).clamp(0.0, 1.0));
   }
 
