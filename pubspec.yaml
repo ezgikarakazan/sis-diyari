@@ -10,6 +10,7 @@ dependencies:
   audioplayers: ^6.8.1
   flutter:
     sdk: flutter
+  flutter_tts: ^4.2.5
   material_ui: ^1.1.0
   shared_preferences: ^2.5.6
 
@@ -33,3 +34,7 @@ flutter:
     - family: Baloo2
       fonts:
         - asset: assets/fonts/Baloo2.ttf
+    # Two signs that Baloo 2 lacks.
+    - family: Signs
+      fonts:
+        - asset: assets/fonts/Signs.ttf

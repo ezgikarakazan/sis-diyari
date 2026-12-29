@@ -33,6 +33,7 @@ Question wordQuestion(
   required String hint,
   required String solution,
   int effort = 0,
+  String? word,
 }) => Question(
   scene: scene,
   prompt: prompt,
@@ -41,6 +42,7 @@ Question wordQuestion(
   hint: hint,
   solution: solution,
   effort: effort,
+  word: word,
 );
 
 /// A question answered with a whole number.
@@ -98,7 +100,8 @@ String small(String text) {
 /// by "|", and the solution. Lists run from familiar to demanding.
 typedef Entry = (String scene, String answer, String traps, String why);
 
-/// A template that asks the same thing about every entry of a list.
+/// A template that asks the same thing about every entry of a list. With [note]
+/// the entries also go into the word book.
 QuestionTemplate wordList(
   String id,
   String topic,
@@ -106,12 +109,15 @@ QuestionTemplate wordList(
   required String prompt,
   required String hint,
   required List<Entry> entries,
+  WordNote Function(Entry entry)? note,
 }) => QuestionTemplate(
   id: id,
   topic: topic,
   difficulty: difficulty,
+  notes: [if (note != null) ...entries.map(note)],
   build: (r) {
-    final (scene, answer, traps, why) = pick(r, entries);
+    final entry = pick(r, entries);
+    final (scene, answer, traps, why) = entry;
     return wordQuestion(
       r,
       scene: scene,
@@ -121,8 +127,33 @@ QuestionTemplate wordList(
       hint: hint,
       solution: why,
       effort: entries.indexWhere((e) => e.$1 == scene),
+      word: note?.call(entry).word,
     );
   },
+);
+
+/// The saying is the answer.
+WordNote answerNote(Entry entry) =>
+    (word: capital(entry.$2), meaning: entry.$4);
+
+/// The saying stands in the scene, and the answer is what it advises.
+WordNote adviceNote(Entry entry) => (
+  word: _unquoted(entry.$1),
+  meaning: '${capital(entry.$2)} öğütler. ${entry.$4}',
+);
+
+/// The saying stands in the scene, and the answer means nearly the same.
+WordNote pairNote(Entry entry) => (
+  word: _unquoted(entry.$1),
+  meaning: 'Anlamca yakını: “${entry.$2}”. ${entry.$4}',
+);
+
+String _unquoted(String scene) => scene.replaceAll(RegExp(r'[“”]|[.]”?$'), '');
+
+/// The word stands between quotation marks in the scene.
+WordNote quotedNote(Entry entry) => (
+  word: capital(RegExp('“(.+?)”').firstMatch(entry.$1)![1]!),
+  meaning: '${capital(entry.$2)}. ${entry.$4}',
 );
 
 /// A gate riddle from a list of riddles and their answers.

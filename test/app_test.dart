@@ -7,6 +7,7 @@ import 'package:sis_diyari/content/castles.dart';
 import 'package:sis_diyari/content/fraction_castle.dart';
 import 'package:sis_diyari/content/word_castle.dart';
 import 'package:sis_diyari/data/progress_store.dart';
+import 'package:sis_diyari/audio/voice.dart';
 import 'package:sis_diyari/domain/battle.dart';
 import 'package:sis_diyari/domain/companion.dart';
 import 'package:sis_diyari/domain/farm.dart';
@@ -51,6 +52,18 @@ Future<void> tapOn(WidgetTester tester, Finder target) async {
 }
 
 /// Answers the question on screen the way a player would.
+class _LoudVoice extends Voice {
+  _LoudVoice() {
+    available.value = true;
+  }
+
+  @override
+  void speak(String text) => speaking.value = text;
+
+  @override
+  void stop() => speaking.value = null;
+}
+
 Future<void> reply(
   WidgetTester tester,
   Battle battle, {
@@ -632,6 +645,47 @@ void main() {
     // And back to the village from there.
     await tapOn(tester, find.bySemanticsLabel('Köyüm'));
     expect(find.bySemanticsLabel('Değirmen, kilitli'), findsOneWidget);
+  });
+
+  testWidgets('a question is read aloud and its word is kept', (tester) async {
+    final silent = Voice.instance;
+    final voice = Voice.instance = _LoudVoice();
+    addTearDown(() => Voice.instance = silent);
+    stopMotion(tester);
+    phone(tester, size: const Size(844, 390));
+    final store = ProgressStore(
+      const Progress(
+        grade: 6,
+        storySeen: true,
+        buildings: {Building.library},
+        pages: [
+          FoggyPage(
+            castleId: 'turkish6-saying-square',
+            topic: 'Deyimler ve atasözleri',
+            due: 0,
+            lostGold: 0,
+          ),
+        ],
+      ),
+    );
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    await tapOn(tester, find.text('Köyüm'));
+    await tapOn(tester, find.bySemanticsLabel('Kütüphane'));
+    await tapOn(tester, find.text('Deyimler ve atasözleri'));
+    final battle = tester.widget<DuelView>(find.byType(DuelView)).battle;
+    await tapOn(tester, find.byTooltip('Sesli oku'));
+    expect(voice.speaking.value, contains(battle.question!.prompt));
+    expect(voice.speaking.value, contains(battle.question!.answer));
+    await reply(tester, battle);
+    expect(voice.speaking.value, isNull);
+    expect(store.value.words, {battle.question!.word});
+
+    await tapOn(tester, find.bySemanticsLabel('Kütüphane'));
+    await tapOn(tester, find.textContaining('Söz defteri: 1 /'));
+    expect(find.text(battle.question!.word!), findsOneWidget);
+    await tapOn(tester, find.byTooltip('Sesli oku'));
+    expect(voice.speaking.value, startsWith(battle.question!.word!));
+    await tapOn(tester, find.byTooltip('Köye dön'));
   });
 
   testWidgets('bread is baked with the right amount of flour', (tester) async {

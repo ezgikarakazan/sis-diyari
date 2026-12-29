@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'pickers.dart';
+
 /// A recipe that asks for some flour. The player fills the jar with cups of
 /// different sizes. The sums grow with the school year: adding fractions,
 /// a part of a recipe, ratios, negative powers.
@@ -158,14 +160,13 @@ Recipe? _ratio(Random random) {
   );
 }
 
-/// Written in words, because the font has no raised minus.
-String _minus(int power) => '2 üssü −$power';
+String _minus(int exponent) => '2${power(-exponent)}';
 
 Recipe? _power(Random random) {
-  final power = 1 + random.nextInt(3);
-  final d = 1 << power;
+  final first = 1 + random.nextInt(3);
+  final d = 1 << first;
   final n = 2 + random.nextInt(6);
-  final small = _minus(power);
+  final small = _minus(first);
   if (random.nextBool()) {
     return _recipe(
       n,
@@ -176,7 +177,7 @@ Recipe? _power(Random random) {
     );
   }
   final other = 1 + random.nextInt(3);
-  if (other == power) return null;
+  if (other == first) return null;
   final second = _minus(other);
   final e = 1 << other;
   final whole = max(d, e);

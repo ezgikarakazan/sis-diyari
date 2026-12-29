@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../audio/game_audio.dart';
 import '../content/castles.dart';
 import '../content/village_unlocks.dart';
+import '../content/word_book.dart';
 import '../data/progress_store.dart';
 import '../domain/battle.dart';
 import '../domain/farm.dart';
@@ -18,6 +19,7 @@ import 'pasture_screen.dart';
 import 'practice_screen.dart';
 import 'theme.dart';
 import 'village_widgets.dart';
+import 'word_book_screen.dart';
 
 /// The player's village: buildings bought with gold, a field to sow, water and
 /// pick by hand, jobs for gold, and a plane that brings seeds. Pops with the
@@ -1144,7 +1146,11 @@ class _VillageScreenState extends State<VillageScreen>
                 ),
                 if (built) ...[
                   ...switch (building) {
-                    Building.library => _pages(choose),
+                    Building.library => [
+                      ..._pages(choose),
+                      const SizedBox(height: 6),
+                      _words(choose),
+                    ],
                     Building.barracks => _units(),
                     Building.canteen => _meal(choose),
                     Building.bakery => _oven(choose),
@@ -1229,6 +1235,20 @@ class _VillageScreenState extends State<VillageScreen>
       style: TextStyle(fontSize: 15, height: 1.3, color: Palette.fog),
     ),
   ];
+
+  Widget _words(void Function(VoidCallback) choose) {
+    final (known, all) = wordCount(_progress, _progress.grade!);
+    return GameButton.text(
+      'Söz defteri: $known / $all',
+      onTap: () => choose(
+        () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => WordBookScreen(progress: _progress),
+          ),
+        ),
+      ),
+    );
+  }
 
   List<Widget> _pages(void Function(VoidCallback) choose) {
     final today = widget.store.today();

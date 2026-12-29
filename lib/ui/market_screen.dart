@@ -9,6 +9,7 @@ import '../data/progress_store.dart';
 import '../domain/progress.dart';
 import 'game_widgets.dart';
 import 'sprites.dart';
+import 'read_aloud.dart';
 import 'theme.dart';
 import 'village_widgets.dart';
 
@@ -176,7 +177,14 @@ class _MarketScreenState extends State<MarketScreen>
                     'Tezgâhımız boş. Tarladan ve hayvanlardan ürün toplayınca '
                     'yine gelelim!',
                   )
-                : Parchment(child: SingleChildScrollView(child: _ask())),
+                : Parchment(
+                    child: SingleChildScrollView(
+                      child: ReadAloud(
+                        '${_order!.text} Para üstü kaç altın?',
+                        child: _ask(),
+                      ),
+                    ),
+                  ),
           ),
         ),
       ),

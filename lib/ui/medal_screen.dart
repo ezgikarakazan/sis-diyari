@@ -23,6 +23,7 @@ class _MedalScreenState extends State<MedalScreen> {
     Medal.spark: Icons.local_fire_department_rounded,
     Medal.lantern: Icons.lightbulb_rounded,
     Medal.sage: Icons.school_rounded,
+    Medal.poet: Icons.menu_book_rounded,
     Medal.region: Icons.flag_rounded,
     Medal.castle: Icons.castle_rounded,
     Medal.land: Icons.public_rounded,

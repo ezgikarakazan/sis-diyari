@@ -4,12 +4,14 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
+import '../audio/voice.dart';
 import '../domain/battle.dart';
 import '../domain/companion.dart';
 import '../domain/question.dart';
 import 'arrange_board.dart';
 import 'battlefield.dart';
 import 'game_widgets.dart';
+import 'read_aloud.dart';
 import 'theme.dart';
 import 'touch_light.dart';
 import 'world.dart';
@@ -219,6 +221,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
       await Future<void>.delayed(const Duration(milliseconds: 850));
       if (!mounted) return;
     }
+    Voice.instance.stop();
     final result = _battle.answer(choice);
     widget.onAnswered?.call(result);
     setState(() {
@@ -820,7 +823,18 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     ),
   );
 
-  Widget _ask() => Column(
+  Widget _ask() => ReadAloud(
+    [
+      _question.scene,
+      _question.prompt,
+      if (!_question.lock)
+        for (final (i, choice) in _question.choices.indexed)
+          _question.arranged ? '$choice.' : '${'ABCD'[i]}: $choice.',
+    ].join(' '),
+    child: _asked(),
+  );
+
+  Widget _asked() => Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [

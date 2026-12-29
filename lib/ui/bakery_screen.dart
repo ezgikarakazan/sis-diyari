@@ -8,6 +8,7 @@ import '../data/progress_store.dart';
 import '../domain/farm.dart';
 import '../domain/progress.dart';
 import 'game_widgets.dart';
+import 'read_aloud.dart';
 import 'theme.dart';
 import 'village_widgets.dart';
 
@@ -139,7 +140,14 @@ class _BakeryScreenState extends State<BakeryScreen> {
               maxWidth: 560,
               maxHeight: MediaQuery.sizeOf(context).height * .36,
             ),
-            child: Parchment(child: SingleChildScrollView(child: _ask())),
+            child: Parchment(
+              child: SingleChildScrollView(
+                child: ReadAloud(
+                  '${_recipe.text} Gereken unu kavanoza doldur!',
+                  child: _ask(),
+                ),
+              ),
+            ),
           ),
         ),
       ),

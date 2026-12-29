@@ -21,6 +21,7 @@ final sayingCastle = Castle(
       Difficulty.easy,
       prompt: 'Buraya hangi deyim uygundur?',
       hint: 'Kişinin ne hissettiğini ya da ne yaptığını tek sözle anlat.',
+      note: answerNote,
       entries: const [
         (
           'Çırak ilk günden ustanın sevgisini ve güvenini kazandı.',
@@ -72,6 +73,7 @@ final sayingCastle = Castle(
       Difficulty.medium,
       prompt: 'Bu olayı hangi atasözü anlatır?',
       hint: 'Atasözünün asıl anlamını düşün, sözcüklere takılma.',
+      note: answerNote,
       entries: const [
         (
           'Köylüler her gün azar azar taş taşıdı. Yıl sonunda koca bir köprü '
@@ -124,6 +126,7 @@ final sayingCastle = Castle(
       Difficulty.hard,
       prompt: 'Bu atasözü en çok neyi öğütler?',
       hint: 'Sözü söyleyen kişi karşısındakine ne yapmasını istiyor?',
+      note: adviceNote,
       entries: const [
         (
           '“Ayağını yorganına göre uzat.”',

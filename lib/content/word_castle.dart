@@ -18,36 +18,47 @@ final wordCastle = Castle(
   after:
       'Meydan yine cıvıl cıvıl Komutanım! Haberci bütün kelimelerini geri '
       'aldı.',
-  templates: const [
+  templates: [
     QuestionTemplate(
       id: 'idiom-easy',
       topic: 'Deyimler',
       difficulty: Difficulty.easy,
       build: _idiomMeaning,
+      notes: _idiomNotes,
     ),
     QuestionTemplate(
       id: 'idiom-medium',
       topic: 'Deyimler',
       difficulty: Difficulty.medium,
       build: _idiomForSituation,
+      notes: _idiomNotes,
     ),
     QuestionTemplate(
       id: 'idiom-hard',
       topic: 'Deyimler',
       difficulty: Difficulty.hard,
       build: _similarIdioms,
+      notes: [for (final e in _similar) (word: _wordOf(e.why), meaning: e.why)],
     ),
     QuestionTemplate(
       id: 'word-easy',
       topic: 'Eş, zıt ve eş sesli sözcükler',
       difficulty: Difficulty.easy,
       build: _synonym,
+      notes: [
+        for (final (word, same) in _synonyms)
+          (word: capital(word), meaning: 'Eş anlamlısı: $same.'),
+      ],
     ),
     QuestionTemplate(
       id: 'word-medium',
       topic: 'Eş, zıt ve eş sesli sözcükler',
       difficulty: Difficulty.medium,
       build: _antonym,
+      notes: [
+        for (final e in _antonyms)
+          (word: capital(e.word), meaning: 'Zıt anlamlısı: ${e.answer}.'),
+      ],
     ),
     QuestionTemplate(
       id: 'word-hard',
@@ -161,6 +172,10 @@ const _idioms = [
   ),
 ];
 
+final _idiomNotes = [
+  for (final e in _idioms) (word: capital(e.idiom), meaning: '${e.meaning}.'),
+];
+
 Question _idiomMeaning(Random r) {
   final entry = pick(r, _idioms);
   return wordQuestion(
@@ -172,6 +187,7 @@ Question _idiomMeaning(Random r) {
     hint: 'Sözcüklere tek tek bakma. Bu cümlede ne olmuş, onu düşün.',
     solution: '“${capital(entry.idiom)}” deyiminin anlamı budur.',
     effort: _idioms.indexOf(entry),
+    word: capital(entry.idiom),
   );
 }
 
@@ -186,6 +202,7 @@ Question _idiomForSituation(Random r) {
     hint: 'Cümledeki duyguyu ya da davranışı bul, sonra deyimleri dene.',
     solution: 'Anlamı: ${small(entry.meaning)}.',
     effort: _idioms.indexOf(entry),
+    word: capital(entry.idiom),
   );
 }
 
@@ -243,6 +260,9 @@ const _similar = [
   ),
 ];
 
+/// "Göz atmak, kısaca bakmaktır." explains "Göz atmak".
+String _wordOf(String why) => why.split(',').first;
+
 Question _similarIdioms(Random r) {
   final entry = pick(r, _similar);
   return wordQuestion(
@@ -254,6 +274,7 @@ Question _similarIdioms(Random r) {
     hint: 'Her deyimi cümlenin yerine koy. Hangisi olanı tam anlatıyor?',
     solution: entry.why,
     effort: _similar.indexOf(entry),
+    word: _wordOf(entry.why),
   );
 }
 
@@ -287,6 +308,7 @@ Question _synonym(Random r) {
     hint: 'Eş anlamlı sözcükler birbirinin yerine kullanılabilir.',
     solution: '“${capital(entry.$1)}” ve “${entry.$2}” aynı anlama gelir.',
     effort: _synonyms.indexOf(entry),
+    word: capital(entry.$1),
   );
 }
 
@@ -352,6 +374,7 @@ Question _antonym(Random r) {
     hint: 'Zıt anlam, tam tersi demektir. Benzer anlamlılara aldanma.',
     solution: '“${capital(entry.word)}” ile “${entry.answer}” zıt anlamlıdır.',
     effort: _antonyms.indexOf(entry),
+    word: capital(entry.word),
   );
 }
 

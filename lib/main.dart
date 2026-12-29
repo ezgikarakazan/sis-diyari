@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'audio/device_audio.dart';
+import 'audio/device_voice.dart';
 import 'audio/game_audio.dart';
+import 'audio/voice.dart';
 import 'data/progress_store.dart';
 import 'ui/camp_screen.dart';
 import 'ui/commander_picture.dart';
@@ -22,6 +24,7 @@ Future<void> main() async {
   final audio = DeviceAudio();
   audio.muted.value = store.value.muted;
   GameAudio.instance = audio;
+  Voice.instance = DeviceVoice();
   runApp(SisDiyariApp(store: store));
 }
 

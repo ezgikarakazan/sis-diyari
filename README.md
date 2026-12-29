@@ -88,6 +88,9 @@ Between battles:
 - Wheat becomes bread in the bakery. The player reads a recipe and fills a jar
   with full, half, quarter and eighth cups, so every tray is a sum with
   fractions.
+- Idioms, proverbs and words that were answered correctly go into a word book in
+  the library.
+- Questions can be read aloud with the device's own Turkish voice.
 - Every building has three levels. Each one gives more and looks better.
 - Büyük Kuşatma is an exam with one question on every topic. Each answer that is
   right at the first try knocks a stone out of the wall.

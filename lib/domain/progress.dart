@@ -224,6 +224,7 @@ class Progress {
     this.topics = const {},
     this.exams = const [],
     this.medalsSeen = const {},
+    this.words = const {},
   });
 
   /// Missing or odd values fall back to those of a new game.
@@ -327,6 +328,10 @@ class Progress {
                 when total > 0 && right <= total)
               ExamRecord(day: day, grade: grade, right: right, total: total),
       ],
+      words: {
+        if (json['words'] case final List<Object?> words)
+          ...words.whereType<String>(),
+      },
       medalsSeen: {
         if (seen is List)
           for (final medal in Medal.values)
@@ -380,6 +385,9 @@ class Progress {
 
   /// Badges the player has already looked at.
   final Set<Medal> medalsSeen;
+
+  /// Words and sayings that were answered correctly, for the word book.
+  final Set<String> words;
 
   static const _examsKept = 20;
 
@@ -620,6 +628,7 @@ class Progress {
     Map<String, TopicRecord>? topics,
     List<ExamRecord>? exams,
     Set<Medal>? medalsSeen,
+    Set<String>? words,
   }) => Progress(
     grade: grade ?? this.grade,
     gold: gold ?? this.gold,
@@ -641,6 +650,7 @@ class Progress {
     topics: topics ?? this.topics,
     exams: exams ?? this.exams,
     medalsSeen: medalsSeen ?? this.medalsSeen,
+    words: words ?? this.words,
   );
 
   /// Takes over a battle after an answer. Call it once per answer, because it
@@ -698,7 +708,12 @@ class Progress {
         result == AnswerResult.correct && battle.slips == 0;
     final record = topic == null ? null : this.topic(id, topic);
 
+    final word = battle.question?.word;
+
     final next = copyWith(
+      words: result == AnswerResult.correct && word != null
+          ? {...words, word}
+          : null,
       counts: result == AnswerResult.correct ? _counted(Count.right) : null,
       topics: record == null || !first
           ? null
@@ -769,6 +784,7 @@ class Progress {
     'exams': [
       for (final exam in exams) [exam.day, exam.grade, exam.right, exam.total],
     ],
+    'words': [...words],
     'medals': [
       for (final medal in Medal.values)
         if (medalsSeen.contains(medal)) medal.name,
