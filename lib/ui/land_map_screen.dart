@@ -278,12 +278,10 @@ class _LandMapScreenState extends State<LandMapScreen>
                         top: size * (i ~/ 2) * .38,
                         width: size * .8,
                         height: size * .8,
-                        child: building == Building.mill
-                            ? const SheetPicture('mill_frames', columns: 8)
-                            : Image.asset(
-                                'assets/images/${building.name}.webp',
-                                excludeFromSemantics: true,
-                              ),
+                        child: BuildingPicture(
+                          building,
+                          level: widget.progress.level(building),
+                        ),
                       ),
                     if (built.isEmpty)
                       const Center(

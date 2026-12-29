@@ -130,9 +130,9 @@ class _MarketScreenState extends State<MarketScreen>
                 top: box.maxHeight * .20,
                 width: box.maxHeight * .52,
                 height: box.maxHeight * .52,
-                child: Image.asset(
-                  'assets/images/market.webp',
-                  excludeFromSemantics: true,
+                child: BuildingPicture(
+                  Building.market,
+                  level: _progress.level(Building.market),
                 ),
               ),
             ],
@@ -235,7 +235,7 @@ class _MarketScreenState extends State<MarketScreen>
                       ? 'Birlikte bakalım: ${order.solution}'
                       : tip
                       ? 'Doğru! ${order.price} altın kazandın, müşteri '
-                            '${Building.tipGold} altın da bahşiş verdi.'
+                            '${_progress.perk(Building.market)} altın da bahşiş verdi.'
                       : 'Satış tamam, ${order.price} altın kazandın.',
                 ),
               ),

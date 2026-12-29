@@ -31,8 +31,10 @@ class _MedalScreenState extends State<MedalScreen> {
     Medal.sale: Icons.storefront_rounded,
     Medal.merchant: Icons.paid_rounded,
     Medal.feast: Icons.restaurant_rounded,
+    Medal.baker: Icons.bakery_dining_rounded,
     Medal.herd: Icons.pets_rounded,
     Medal.builder: Icons.cottage_rounded,
+    Medal.architect: Icons.architecture_rounded,
     Medal.siege: Icons.shield_rounded,
   };
 

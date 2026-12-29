@@ -574,7 +574,7 @@ class _PastureScreenState extends State<PastureScreen>
   Widget _market() {
     final built = _progress.buildings.contains(Building.market);
     final open = isOpen(_progress, Building.market);
-    return Tappable(
+    final sign = Tappable(
       label: built
           ? 'Pazar yeri'
           : open
@@ -590,9 +590,9 @@ class _PastureScreenState extends State<PastureScreen>
                   : open
                   ? .55
                   : .32,
-              child: Image.asset(
-                'assets/images/market.webp',
-                excludeFromSemantics: true,
+              child: BuildingPicture(
+                Building.market,
+                level: _progress.level(Building.market),
               ),
             ),
           ),
@@ -614,6 +614,103 @@ class _PastureScreenState extends State<PastureScreen>
           ),
         ],
       ),
+    );
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(child: sign),
+        if (built)
+          Positioned(
+            right: 0,
+            top: 0,
+            child: IconButton(
+              tooltip: 'Pazar yerini büyüt',
+              onPressed: _growMarket,
+              style: IconButton.styleFrom(
+                backgroundColor: const Color(0xE00D242B),
+                foregroundColor: Palette.lamp,
+                minimumSize: const Size(48, 48),
+              ),
+              icon: const Icon(Icons.star_rounded),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Future<void> _growMarket() async {
+    GameAudio.instance.play(Sfx.tap);
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 540),
+          child: GamePanel(
+            child: Row(
+              children: [
+                Expanded(
+                  flex: 4,
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: BuildingPicture(
+                      Building.market,
+                      level: _progress.level(Building.market),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  flex: 6,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Pazar yeri',
+                                style: TextStyle(
+                                  fontSize: 25,
+                                  height: 1.2,
+                                  fontWeight: FontWeight.w800,
+                                  color: Palette.lamp,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Kapat',
+                              color: Palette.paper,
+                              onPressed: () => Navigator.of(context).pop(),
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                          ],
+                        ),
+                        LevelOffer(
+                          progress: _progress,
+                          building: Building.market,
+                          onUpgrade: () => Navigator.of(context).pop(true),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (!mounted || yes != true) return;
+    widget.store.update((now) => now.upgrade(Building.market));
+    GameAudio.instance
+      ..play(Sfx.coins)
+      ..play(Sfx.freed);
+    setState(
+      () => _news = 'Pazar yerimiz büyüdü! Müşteriler daha cömert olur.',
     );
   }
 

@@ -68,6 +68,7 @@ an item in the same pull request that finishes it.
     the village
 21. [x] Büyük Kuşatma, an exam with one question on every topic, and a parents'
     page that shows how each topic is going
+22. [x] A bakery with recipes to measure, and three levels for every building
 
 ## To do
 
@@ -75,15 +76,13 @@ The owner has asked for all of these. Take them in this order, one or two at a
 time, each finished and tested before the next. Pictures of buildings and animals
 are rendered in the style of the ones that are there.
 
-1. [ ] A bakery: bread from wheat, with recipe amounts as fraction questions
-2. [ ] Buildings with three levels
-3. [ ] A word book with the idioms and words that were learned
-4. [ ] Questions read aloud with the device's own voice
-5. [ ] New units: a rider, a healer and an engineer
-6. [ ] A giant with moves of its own at the end of every castle
-7. [ ] Hidden chests with riddles on the land map
-8. [ ] A school where the player explains a topic to village children
-9. [ ] Two players on one device, taking turns
+1. [ ] A word book with the idioms and words that were learned
+2. [ ] Questions read aloud with the device's own voice
+3. [ ] New units: a rider, a healer and an engineer
+4. [ ] A giant with moves of its own at the end of every castle
+5. [ ] Hidden chests with riddles on the land map
+6. [ ] A school where the player explains a topic to village children
+7. [ ] Two players on one device, taking turns
 
 Nothing is sold in the game before the owner decides on it. If that happens, it
 stays on the parents' page: never gold, soldiers, water or shorter waiting.

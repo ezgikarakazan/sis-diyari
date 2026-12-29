@@ -15,8 +15,10 @@ enum Medal {
   sale('İlk satış', 'Pazarda 1 satış', 1, _sold),
   merchant('Usta tüccar', 'Pazarda 25 satış', 25, _sold),
   feast('Bol sofra', '3 sofra kur', 3, _meals),
+  baker('Usta fırıncı', '10 tepsi ekmek pişir', 10, _baked),
   herd('Çiftlik sahibi', '6 hayvan al', 6, _animals),
   builder('Köy kurucusu', '5 bina kur', 5, _buildings),
+  architect('Baş mimar', '6 kez bina yükselt', 6, _upgrades),
   siege('Büyük Kuşatma', '1 deneme bitir', 1, _exams);
 
   const Medal(this.label, this.task, this.goal, this._count);
@@ -41,8 +43,10 @@ int _castles(Progress p) =>
 int _picked(Progress p) => p.countOf(Count.picked);
 int _sold(Progress p) => p.countOf(Count.sold);
 int _meals(Progress p) => p.countOf(Count.meals);
+int _baked(Progress p) => p.countOf(Count.baked);
 int _animals(Progress p) =>
     [for (final animal in Animal.values) p.farm.pen(animal).count]
         .fold(0, (sum, n) => sum + n);
 int _buildings(Progress p) => p.buildings.length;
+int _upgrades(Progress p) => p.upgrades.values.fold(0, (sum, n) => sum + n);
 int _exams(Progress p) => p.exams.length;

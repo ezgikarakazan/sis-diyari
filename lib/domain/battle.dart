@@ -101,6 +101,7 @@ class Battle {
     List<String> dueTopics = const [],
     List<bool> recent = const [],
     this.companion,
+    this.extraRecruits = 0,
     Random? random,
   }) : _gold = gold,
        // ignore: prefer_initializing_formals
@@ -125,6 +126,9 @@ class Battle {
 
   /// The animal at the commander's side, who helps a little.
   final Companion? companion;
+
+  /// Soldiers a better barracks adds in every freed region.
+  final int extraRecruits;
   final Random _random;
   final int _startGold;
   final Set<Unit> _allUnits;
@@ -341,7 +345,7 @@ class Battle {
     if (companion == Companion.fox) _gold += Companion.foxGold;
     _rest();
     if (_steps > _secured) {
-      _army += BattleRules.recruitsPerRegion;
+      _army += BattleRules.recruitsPerRegion + extraRecruits;
       _secured = _steps;
     }
   }

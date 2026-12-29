@@ -11,6 +11,37 @@ import 'package:sis_diyari/domain/progress.dart';
 import 'package:sis_diyari/domain/question.dart';
 
 void main() {
+  test('bread and better buildings', () {
+    var progress = const Progress(
+      grade: 5,
+      gold: 2000,
+      farm: Farm(goods: {Good.wheat: 5}),
+    ).build(Building.bakery);
+    progress = progress.bake(right: true);
+    expect(progress.farm.goodsOf(Good.bread), 3);
+    expect(progress.farm.goodsOf(Good.wheat), 3);
+    expect(progress.farm.water, 1);
+    for (final building in Building.values) {
+      expect(building.perks, hasLength(Building.levels));
+      if (progress.canBuild(building)) progress = progress.build(building);
+      final before = progress.gold;
+      progress = progress.copyWith(gold: 1000).upgrade(building);
+      expect(progress.gold, 1000 - building.price);
+      progress = progress.upgrade(building);
+      expect(progress.level(building), Building.levels);
+      expect(progress.canUpgrade(building), isFalse);
+      progress = progress.copyWith(gold: before);
+    }
+    final again = Progress.fromJson(
+      jsonDecode(jsonEncode(progress.toJson())) as Map<String, Object?>,
+    );
+    expect(again.level(Building.mill), 3);
+    progress = again.bake(right: false);
+    expect(progress.farm.goodsOf(Good.bread), 3 + 4);
+    expect(progress.canBake, isFalse);
+    expect(progress.restarted().level(Building.mill), 0);
+  });
+
   test('a seed is sown, watered twice and picked', () {
     var farm = const Farm(water: 2).openCrate();
     farm = farm.sow(0, Crop.wheat, 1000);

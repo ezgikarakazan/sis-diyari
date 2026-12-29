@@ -188,7 +188,11 @@ void main() {
     });
 
     test('gives extra gold when cleared in the library', () {
-      var now = ask(const Progress(gold: 9), start, right: false);
+      var now = ask(
+        const Progress(gold: 9, buildings: {Building.library}),
+        start,
+        right: false,
+      );
       now = ask(now, start + 1, right: true, practice: true);
       now = ask(now, start + 3, right: true, practice: true);
       expect(now.pages, isEmpty);
