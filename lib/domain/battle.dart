@@ -33,6 +33,16 @@ abstract final class BattleRules {
   /// Extra gold for clearing a page in the library.
   static const libraryGold = 10;
 
+  /// A village job: its questions, and the gold for finishing it.
+  static const jobQuestions = [
+    Difficulty.easy,
+    Difficulty.easy,
+    Difficulty.medium,
+    Difficulty.medium,
+    Difficulty.hard,
+  ];
+  static const jobGold = 5;
+
   /// How many recent answers the quiet difficulty adjustment looks at.
   static const recentAnswers = 5;
 }

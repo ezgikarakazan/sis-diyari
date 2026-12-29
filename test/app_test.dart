@@ -8,6 +8,7 @@ import 'package:sis_diyari/content/fraction_castle.dart';
 import 'package:sis_diyari/content/word_castle.dart';
 import 'package:sis_diyari/data/progress_store.dart';
 import 'package:sis_diyari/domain/battle.dart';
+import 'package:sis_diyari/domain/farm.dart';
 import 'package:sis_diyari/domain/progress.dart';
 import 'package:sis_diyari/domain/question.dart';
 import 'package:sis_diyari/main.dart';
@@ -15,6 +16,7 @@ import 'package:sis_diyari/ui/arrange_board.dart';
 import 'package:sis_diyari/ui/battle_screen.dart';
 import 'package:sis_diyari/ui/duel_view.dart';
 import 'package:sis_diyari/ui/theme.dart';
+import 'package:sis_diyari/ui/village_screen.dart';
 
 /// Scenes never stop moving, so motion is turned off in tests.
 void stopMotion(WidgetTester tester) {
@@ -449,7 +451,8 @@ void main() {
       const Progress(grade: 5, gold: 160, storySeen: true),
     );
     await tester.pumpWidget(SisDiyariApp(store: store));
-    await tapOn(tester, find.text('Şehir'));
+    await tapOn(tester, find.text('Köyüm'));
+    await tapOn(tester, find.bySemanticsLabel('Kışla, 150 altın'));
     await tapOn(tester, find.text('150 altına kur'));
     expect(store.value.gold, 10);
     expect(store.value.buildings, {Building.barracks});
@@ -485,12 +488,15 @@ void main() {
       ),
     )..today = () => 9;
     await tester.pumpWidget(SisDiyariApp(store: store));
-    await tapOn(tester, find.text('Şehir'));
+    await tapOn(tester, find.text('Köyüm'));
+    await tapOn(tester, find.bySemanticsLabel('Kütüphane'));
     expect(find.text('Yarın yeniden'), findsOneWidget);
+    await tapOn(tester, find.byTooltip('Kapat'));
 
     store.today = () => 10;
     await tapOn(tester, find.byTooltip('Kampa dön'));
-    await tapOn(tester, find.text('Şehir'));
+    await tapOn(tester, find.text('Köyüm'));
+    await tapOn(tester, find.bySemanticsLabel('Kütüphane'));
     await tapOn(tester, find.text('Şimdi aydınlat'));
     final duel = tester.widget<DuelView>(find.byType(DuelView));
     await reply(tester, duel.battle);
@@ -499,7 +505,7 @@ void main() {
     expect(find.textContaining('Sayfa aydınlandı'), findsOneWidget);
   });
 
-  testWidgets('camp, town and land fit a small screen with large text', (
+  testWidgets('camp, village and land fit a small screen with large text', (
     tester,
   ) async {
     stopMotion(tester);
@@ -522,11 +528,119 @@ void main() {
       ),
     );
     await tester.pumpWidget(SisDiyariApp(store: store));
-    for (final place in ['Şehir', 'Diyar haritası']) {
+    for (final place in ['Köyüm', 'Diyar haritası']) {
       await tapOn(tester, find.text(place));
       expect(tester.takeException(), isNull);
       await tapOn(tester, find.byTooltip('Kampa dön'));
     }
+  });
+
+  testWidgets('seeds become a meal, with the finger and with taps', (
+    tester,
+  ) async {
+    stopMotion(tester);
+    phone(tester, size: const Size(844, 390));
+    final store = ProgressStore(
+      const Progress(
+        grade: 5,
+        storySeen: true,
+        buildings: {Building.canteen, Building.mill},
+        farm: Farm(water: 9),
+      ),
+    );
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    await tapOn(tester, find.text('Köyüm'));
+    await tapOn(tester, find.bySemanticsLabel('Tohum sandığını aç'));
+    expect(store.value.farm.seeds, {Crop.wheat: 2, Crop.carrot: 1});
+
+    // One sweep sows two beds, and there is no third seed of that kind.
+    Offset bed(int i) =>
+        tester.getCenter(find.bySemanticsLabel(RegExp('^$i. tarla')));
+    Future<void> sweep(String tool, int beds) async {
+      final hand = await tester.startGesture(
+        tester.getCenter(find.bySemanticsLabel(RegExp('^$tool'))),
+      );
+      await hand.moveBy(const Offset(0, -30));
+      for (var i = 1; i <= beds; i++) {
+        await hand.moveTo(bed(i));
+        await tester.pump();
+      }
+      await hand.up();
+      await tester.pumpAndSettle();
+    }
+
+    await sweep('Buğday tohumu', 3);
+    expect(store.value.farm.beds.nonNulls, hasLength(2));
+    await tapOn(tester, find.bySemanticsLabel(RegExp('^3. tarla')));
+    expect(store.value.farm.beds[2]!.crop, Crop.carrot);
+
+    // Two sweeps with the can make everything ripe.
+    await sweep('Su kabı', 3);
+    await sweep('Su kabı', 3);
+    expect(store.value.farm.water, 3);
+    for (var i = 1; i <= 3; i++) {
+      await tapOn(tester, find.bySemanticsLabel(RegExp('^$i. tarla')));
+    }
+    expect(store.value.farm.food, 3 * Farm.foodPerPlant);
+    expect(store.value.gold, 3 * Building.millGold);
+
+    await tapOn(tester, find.bySemanticsLabel('Yemekhane'));
+    await tapOn(tester, find.text('Sofra kur'));
+    expect(store.value.army, BattleRules.startingArmy + Building.mealVillagers);
+    expect(store.value.farm.food, 2);
+  });
+
+  testWidgets('a village job pays gold, water and a crate', (tester) async {
+    stopMotion(tester);
+    phone(tester, size: const Size(844, 390));
+    final store = ProgressStore(
+      const Progress(grade: 7, storySeen: true, farm: Farm(crates: 0)),
+    );
+    await tester.pumpWidget(SisDiyariApp(store: store));
+    await tapOn(tester, find.text('Köyüm'));
+    expect(find.bySemanticsLabel('Tohum sandığını aç'), findsNothing);
+    await tapOn(tester, find.bySemanticsLabel('Köy işleri'));
+    for (var i = 0; i < BattleRules.jobQuestions.length; i++) {
+      final battle = tester.widget<DuelView>(find.byType(DuelView)).battle;
+      if (i == 1) {
+        // Missing a question twice shows the solution and goes on.
+        await reply(tester, battle, right: false);
+        await reply(tester, battle, right: false);
+        await tapOn(tester, find.text('Anladım'));
+      } else {
+        await reply(tester, battle);
+      }
+    }
+    expect(find.textContaining('5 sorudan 4 doğru\n18 altın'), findsOneWidget);
+    expect(store.value.farm.water, 4);
+    expect(store.value.gold, 2 + 3 + 3 + 5 + BattleRules.jobGold);
+    expect(store.value.pages, hasLength(1));
+    await tapOn(tester, find.text('Köye dön'));
+    expect(find.bySemanticsLabel('Tohum sandığını aç'), findsOneWidget);
+  });
+
+  testWidgets('the plane brings the crate', (tester) async {
+    phone(tester, size: const Size(844, 390));
+    final audio = RecordedAudio();
+    GameAudio.instance = audio;
+    final store = ProgressStore(const Progress(grade: 5, storySeen: true));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(),
+        home: VillageScreen(store: store),
+      ),
+    );
+    final crate = find.bySemanticsLabel('Tohum sandığını aç');
+    for (var i = 0; i < 70; i++) {
+      expect(i > 65 || crate.evaluate().isEmpty || i > 50, isTrue);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(crate, findsOneWidget);
+    expect(audio.sounds, contains(Sfx.plane));
+    await tester.tap(crate);
+    await tester.pump();
+    expect(store.value.farm.crates, 0);
+    await tester.pumpWidget(const SizedBox());
   });
 
   for (final grade in Progress.grades) {
@@ -627,7 +741,7 @@ void main() {
       ),
     );
     await check('camp');
-    for (final place in ['Şehir', 'Diyar haritası']) {
+    for (final place in ['Köyüm', 'Diyar haritası']) {
       await tapOn(tester, find.text(place));
       await check(place);
       await tapOn(tester, find.byTooltip('Kampa dön'));

@@ -25,6 +25,7 @@ class DuelView extends StatefulWidget {
     required this.onContinue,
     this.onAnswered,
     this.practice = false,
+    this.scene,
     super.key,
   });
 
@@ -32,6 +33,10 @@ class DuelView extends StatefulWidget {
 
   /// One question and out, without a guardian.
   final bool practice;
+
+  /// Shown instead of the battlefield. There is no fight then: a right answer
+  /// is simply enough.
+  final Widget? scene;
 
   /// Called when the region, the gate or the practice question is won and the
   /// charge has ended.
@@ -236,6 +241,11 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         );
         if (!mounted) return;
       }
+      if (widget.scene != null) {
+        if (!_still) await Future<void>.delayed(const Duration(seconds: 1));
+        if (mounted) widget.onWon();
+        return;
+      }
       if (!_still && !await _pushOff()) return;
       if (left > 0) return _fight();
       if (!_still) {
@@ -419,7 +429,8 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                LayoutBuilder(builder: (_, box) => _field(box.biggest)),
+                widget.scene ??
+                    LayoutBuilder(builder: (_, box) => _field(box.biggest)),
                 if (_raid > 0) ...[
                   _flash(
                     BattlefieldPainter.raidMeet,

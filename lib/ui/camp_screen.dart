@@ -13,7 +13,7 @@ import 'grade_screen.dart';
 import 'land_map_screen.dart';
 import 'story_screen.dart';
 import 'theme.dart';
-import 'town_screen.dart';
+import 'village_screen.dart';
 import 'world.dart';
 
 /// The story of a new game, followed by the camp.
@@ -136,9 +136,9 @@ class _CampScreenState extends State<CampScreen> {
     await _march();
   }
 
-  Future<void> _openTown() async {
+  Future<void> _openVillage() async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => TownScreen(store: widget.store)),
+      MaterialPageRoute(builder: (_) => VillageScreen(store: widget.store)),
     );
     if (mounted) setState(() {});
   }
@@ -271,7 +271,7 @@ class _CampScreenState extends State<CampScreen> {
       const SizedBox(height: 8),
       _place(Icons.map_rounded, 'Diyar haritası', _openLand),
       const SizedBox(height: 6),
-      _place(Icons.location_city_rounded, 'Şehir', _openTown, news: _townNews),
+      _place(Icons.cottage_rounded, 'Köyüm', _openVillage, news: _villageNews),
       const SizedBox(height: 6),
       Row(
         children: [
@@ -312,8 +312,12 @@ class _CampScreenState extends State<CampScreen> {
     if (mounted) setState(() => _index = _firstFoggy(0));
   }
 
-  /// Something to do in the town: a building to build or a page to clear.
-  bool get _townNews =>
+  /// Something to do in the village: a crate to open, a plant to pick, a meal to
+  /// serve, a building to build or a page to clear.
+  bool get _villageNews =>
+      _progress.farm.crates > 0 ||
+      _progress.farm.beds.any((plant) => plant?.ripe ?? false) ||
+      _progress.canServe ||
       Building.values.any(_progress.canBuild) ||
       _progress.buildings.contains(Building.library) &&
           _progress.pages.any((page) => page.due <= widget.store.today());

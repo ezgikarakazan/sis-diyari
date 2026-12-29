@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'battle.dart';
+import 'farm.dart';
 import 'question.dart';
 
 /// What the player has achieved in one castle.
@@ -93,7 +94,7 @@ class FoggyPage {
   };
 }
 
-/// What can be built in the town.
+/// What can be built in the village.
 enum Building {
   library(
     'Kütüphane',
@@ -106,7 +107,25 @@ enum Building {
     150,
     'Okçu ve Kalkancı savaşta sana yardım eder. Her biri her bölgede bir kez '
         'kullanılır.',
+  ),
+  canteen(
+    'Yemekhane',
+    120,
+    'Tarladan topladıklarınla halka sofra kurarsın. Karnı doyan köylüler '
+        'ordumuza katılır.',
+  ),
+  mill(
+    'Değirmen',
+    200,
+    'Topladığın her ekin için ayrıca $millGold altın kazandırır.',
   );
+
+  /// Food for one meal, and the villagers it brings to the army.
+  static const mealFood = 4;
+  static const mealVillagers = 5;
+
+  /// Extra gold for every plant that is picked.
+  static const millGold = 4;
 
   const Building(this.label, this.price, this.purpose);
 
@@ -128,6 +147,7 @@ class Progress {
     this.storySeen = false,
     this.endingsSeen = const {},
     this.muted = false,
+    this.farm = const Farm(),
   });
 
   /// Missing or odd values fall back to those of a new game.
@@ -171,6 +191,7 @@ class Progress {
             if (endings.contains(grade)) grade,
       },
       muted: json['muted'] == true,
+      farm: Farm.fromJson(json['farm']),
     );
   }
 
@@ -196,6 +217,7 @@ class Progress {
   /// School years whose ending has been shown.
   final Set<int> endingsSeen;
   final bool muted;
+  final Farm farm;
 
   CastleProgress castle(String id) => castles[id] ?? const CastleProgress();
 
@@ -219,6 +241,37 @@ class Progress {
       buildings: {...buildings, building},
     );
   }
+
+  /// Picks a ripe plant. The mill turns part of it into gold.
+  Progress pick(int bed) => copyWith(
+    farm: farm.pick(bed),
+    gold: gold + (buildings.contains(Building.mill) ? Building.millGold : 0),
+  );
+
+  bool get canServe =>
+      buildings.contains(Building.canteen) && farm.food >= Building.mealFood;
+
+  /// A meal for everyone. Villagers who have eaten join the army.
+  Progress serve() {
+    if (!canServe) throw StateError('No meal can be served');
+    return copyWith(
+      farm: farm.eat(Building.mealFood),
+      army: army + Building.mealVillagers,
+    );
+  }
+
+  /// One question of a village job. It is not part of any siege.
+  Battle startJob(Castle castle) => Battle(
+    castle: castle,
+    gold: gold,
+    army: army,
+    securedRegions: BattleRules.pathLength + 1,
+    recent: recent,
+  );
+
+  /// The reward for finishing all questions of a job, right or wrong.
+  Progress finishJob() =>
+      copyWith(gold: gold + BattleRules.jobGold, farm: farm.addCrate());
 
   /// A battle that continues from here.
   Battle startBattle(Castle castle, int today) => Battle(
@@ -253,6 +306,7 @@ class Progress {
     bool? storySeen,
     Set<int>? endingsSeen,
     bool? muted,
+    Farm? farm,
   }) => Progress(
     grade: grade ?? this.grade,
     gold: gold ?? this.gold,
@@ -264,6 +318,7 @@ class Progress {
     storySeen: storySeen ?? this.storySeen,
     endingsSeen: endingsSeen ?? this.endingsSeen,
     muted: muted ?? this.muted,
+    farm: farm ?? this.farm,
   );
 
   /// Takes over a battle after an answer. Call it once per answer, because it
@@ -307,7 +362,16 @@ class Progress {
       }
     }
 
+    var farm = this.farm;
+    // Every correct answer is water for the field, and the plane brings seeds
+    // for every freed region.
+    if (result == AnswerResult.correct) farm = farm.addWater();
+    if (!practice && battle.steps > castle(id).siege.regions) {
+      farm = farm.addCrate();
+    }
+
     final next = copyWith(
+      farm: farm,
       gold: battle.gold,
       pages: pages,
       recent: battle.recent,
@@ -343,6 +407,7 @@ class Progress {
     'storySeen': storySeen,
     'endings': [...endingsSeen],
     'muted': muted,
+    'farm': farm.toJson(),
   };
 }
 
