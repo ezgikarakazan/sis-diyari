@@ -47,17 +47,19 @@ class BattlefieldPainter extends CustomPainter {
   static const clash = 1.45;
   static const cheerFrom = 5.0;
 
-  /// A raid: the army runs in and strikes, the guardian throws it back, the
-  /// army holds and the commander lands the blow. Then everyone falls back.
+  /// A raid: the army runs in and strikes and the guardian throws it back. At
+  /// [raidHold] the player wipes the fog away by hand, then the commander lands
+  /// the blow and everyone falls back.
   static const raidSeconds = 4.3;
   static const raidMeet = 1.2;
-  static const raidShove = 1.95;
+  static const raidShove = 1.4;
+  static const raidHold = 2.2;
   static const raidBlow = 2.7;
   static const raidReturn = 3.4;
 
   /// The guardian throwing the army back, 0–1.
-  static double shoveAt(double raid) => raid > raidShove && raid < raidBlow
-      ? sin((raid - raidShove) / (raidBlow - raidShove) * pi)
+  static double shoveAt(double raid) => raid > raidShove && raid < raidHold
+      ? sin((raid - raidShove) / (raidHold - raidShove) * pi)
       : 0;
 
   static const _rows = 6;
@@ -176,7 +178,7 @@ class BattlefieldPainter extends CustomPainter {
     final shoved = shoveAt(raid - scatter(i, 3) * .08);
     final leave = raidReturn + scatter(i, 4) * .2;
     if (raid < leave) {
-      final push = sin(raid * 8 + i) * w * .008;
+      final push = sin(seconds * 8 + i) * w * .008;
       return (
         meet + push - shoved * w * (.06 + scatter(i, 5) * .05),
         raid > raidBlow + .25 ? Move.cheer : Move.strike,
@@ -236,7 +238,7 @@ class BattlefieldPainter extends CustomPainter {
         home -
             w * near * (.06 + scatter(i, 11) * .10) -
             shoveAt(raid) * w * .03,
-        idle + near * sin(raid * 11 + i).abs() * .10,
+        idle + near * sin(seconds * 11 + i).abs() * .10,
         gone,
       );
     }

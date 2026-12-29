@@ -216,7 +216,15 @@ void main() {
       await wait(2);
       expect(find.text('Orta'), findsNothing);
       await tester.tap(find.text(battle.question!.answer));
-      await wait(i == 0 ? 8 : 16);
+      await wait(2);
+      // Nothing starts until the light is pushed far enough.
+      final light = find.bySemanticsLabel('Orduyu ileri sür');
+      await tester.drag(light, const Offset(60, 0));
+      await wait(1);
+      expect(light, findsOneWidget);
+      await tester.drag(light, const Offset(300, 0));
+      // The army wins even when nobody wipes the fog away.
+      await wait(i == 0 ? 14 : 16);
     }
     expect(audio.sounds, [
       Sfx.tap,

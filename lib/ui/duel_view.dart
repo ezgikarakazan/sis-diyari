@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,11 +10,12 @@ import 'arrange_board.dart';
 import 'battlefield.dart';
 import 'game_widgets.dart';
 import 'theme.dart';
+import 'touch_light.dart';
 import 'world.dart';
 
 /// The face-off with a region's guardian. The player picks how hard to strike,
-/// answers, and after each right answer the army fights: it runs in, strikes
-/// and clears some of the guardian's fog. When none is left the army charges.
+/// answers, and after each right answer pushes the army forward by hand. It runs
+/// in and strikes while the player wipes some of the guardian's fog away. When none is left the army charges.
 ///
 /// At the castle gate, and in practice, there is a single question instead.
 class DuelView extends StatefulWidget {
@@ -67,6 +69,28 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
       milliseconds: (BattlefieldPainter.raidSeconds * 1000).round(),
     ),
   );
+
+  /// Runs while the player's hand is needed or can join in.
+  late final _touch = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  );
+  final _trail = <TouchPoint>[];
+
+  /// Waiting for the player to push the army forward.
+  Completer<void>? _launch;
+
+  /// How far the light has been pushed, 0–1.
+  double _pushed = 0;
+
+  /// Waiting for the player to wipe the fog away.
+  Completer<void>? _wipe;
+
+  /// How much of it is gone, 0–1.
+  double _wiped = 0;
+  double _wipeTick = 0;
+  double _soundAt = -1;
+
   late final _shake = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 600),
@@ -126,6 +150,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     _enter.dispose();
     _charge.dispose();
     _strike.dispose();
+    _touch.dispose();
     _shake.dispose();
     _scroll.dispose();
     super.dispose();
@@ -158,6 +183,12 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
           _seconds >= _cues[_cue].$1) {
         GameAudio.instance.play(_cues[_cue++].$2);
       }
+    });
+    // The army slowly wins on its own, so nobody gets stuck.
+    _touch.addListener(() {
+      final now = _now;
+      if (_wipe != null) _addWipe((now - _wipeTick).clamp(0, .1) / 7);
+      _wipeTick = now;
     });
     _strike.addListener(() {
       if (!_strike.isAnimating) return;
@@ -205,6 +236,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         );
         if (!mounted) return;
       }
+      if (!_still && !await _pushOff()) return;
       if (left > 0) return _fight();
       if (!_still) {
         GameAudio.instance.music(null);
@@ -229,14 +261,96 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
   Future<void> _fight() async {
     if (!_still) {
       _raidCue = 0;
-      await _strike.forward(from: 0).orCancel.catchError((_) {});
+      _strike.value = 0;
+      await _strike
+          .animateTo(
+            BattlefieldPainter.raidHold / BattlefieldPainter.raidSeconds,
+          )
+          .orCancel
+          .catchError((_) {});
       if (!mounted) return;
+      _wiped = 0;
+      final wipe = _wipe = Completer<void>();
+      await wipe.future;
+      if (!mounted) return;
+      await _strike.forward().orCancel.catchError((_) {});
+      if (!mounted) return;
+      _rest();
     }
     setState(() {
       _left = _after;
       _strike.value = 0;
+      _wiped = 0;
       _correct = false;
     });
+  }
+
+  double get _now => (_touch.lastElapsedDuration?.inMicroseconds ?? 0) / 1e6;
+
+  /// Lets the player send the army off. False when the screen is gone.
+  Future<bool> _pushOff() async {
+    final launch = Completer<void>();
+    setState(() {
+      _pushed = 0;
+      _launch = launch;
+    });
+    _trail.clear();
+    _soundAt = -1;
+    _touch.repeat();
+    await launch.future;
+    return mounted;
+  }
+
+  void _go() {
+    final launch = _launch;
+    if (launch == null) return;
+    setState(() {
+      _launch = null;
+      _pushed = 1;
+    });
+    launch.complete();
+  }
+
+  void _rest() {
+    _touch.stop();
+    _trail.clear();
+  }
+
+  void _addWipe(double amount) {
+    final wipe = _wipe;
+    if (wipe == null) return;
+    _wiped = min(1, _wiped + amount);
+    if (_wiped < 1) return;
+    _wipe = null;
+    wipe.complete();
+  }
+
+  void _down(PointerDownEvent event) {
+    if (_launch != null || !_touch.isAnimating) return;
+    _trail.add(TouchPoint(event.localPosition, _now, starts: true));
+    _addWipe(.06);
+  }
+
+  void _drag(PointerMoveEvent event) {
+    if (!_touch.isAnimating || !event.down) return;
+    final width = context.size!.width;
+    if (_launch != null) {
+      _pushed = (_pushed + event.delta.dx / (width * .26)).clamp(0.0, 1.0);
+      if (_pushed == 1) _go();
+      return;
+    }
+    if (_strike.value == 0 && _charge.value == 0) return;
+    _trail.add(TouchPoint(event.localPosition, _now));
+    if (_trail.length > 60) _trail.removeAt(0);
+    _addWipe(event.delta.distance / (width * 2.6));
+    if (_now - _soundAt > .45) {
+      _soundAt = _now;
+      GameAudio.instance.play(Sfx.arrow);
+    }
+  }
+
+  void _up(PointerEvent event) {
+    if (_launch != null) _pushed = 0;
   }
 
   void _pick(Difficulty difficulty) => setState(() {
@@ -266,7 +380,9 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
   /// Players who do not want to watch a fight can tap past it.
   void _skip() {
     if (_charge.isAnimating && _charge.value > .12) _charge.value = 1;
-    if (_strike.isAnimating && _strike.value > .12) _strike.value = 1;
+    if (_strike.isAnimating && _raid > BattlefieldPainter.raidBlow + .3) {
+      _strike.value = 1;
+    }
   }
 
   double get _raid => _strike.value * BattlefieldPainter.raidSeconds;
@@ -277,54 +393,70 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     // Only a shortcut, so screen readers need not hear about it.
     excludeFromSemantics: true,
     onTap: _skip,
-    child: AnimatedBuilder(
-      animation: Listenable.merge([_enter, _charge, _shake, _strike]),
-      builder: (context, _) {
-        final clash = (_seconds - BattlefieldPainter.clash).abs() < .5
-            ? sin(_seconds * 60) * 3
-            : 0.0;
-        final hit = _raid > 0
-            ? [BattlefieldPainter.raidMeet, BattlefieldPainter.raidBlow]
-                  .map((at) => _raid - at)
-                  .where((t) => t > 0 && t < .4)
-                  .fold(0.0, (_, t) => sin(t * 60) * 4 * (1 - t / .4))
-            : 0.0;
-        return Transform.translate(
-          offset: Offset(
-            sin(_shake.value * pi * 7) * 8 * (1 - _shake.value) + clash + hit,
-            clash * .6,
-          ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              LayoutBuilder(builder: (_, box) => _field(box.biggest)),
-              if (_raid > 0) ...[
-                _flash(
-                  BattlefieldPainter.raidMeet,
-                  90,
-                  const Alignment(.36, .3),
-                ),
-                _flash(
-                  BattlefieldPainter.raidBlow,
-                  240,
-                  const Alignment(.58, .12),
-                ),
-              ],
-              _shout(),
-              if (_siege && _charge.value == 0) _guardianBar(),
-              if (!_charge.isAnimating &&
-                  _charge.value == 0 &&
-                  _strike.value == 0)
-                SafeArea(
-                  minimum: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-                  child: LayoutBuilder(
-                    builder: (_, box) => _panels(box.biggest),
+    child: Listener(
+      onPointerDown: _down,
+      onPointerMove: _drag,
+      onPointerUp: _up,
+      onPointerCancel: _up,
+      behavior: HitTestBehavior.opaque,
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_enter, _charge, _shake, _strike, _touch]),
+        builder: (context, _) {
+          final clash = (_seconds - BattlefieldPainter.clash).abs() < .5
+              ? sin(_seconds * 60) * 3
+              : 0.0;
+          final hit = _raid > 0
+              ? [BattlefieldPainter.raidMeet, BattlefieldPainter.raidBlow]
+                    .map((at) => _raid - at)
+                    .where((t) => t > 0 && t < .4)
+                    .fold(0.0, (_, t) => sin(t * 60) * 4 * (1 - t / .4))
+              : 0.0;
+          return Transform.translate(
+            offset: Offset(
+              sin(_shake.value * pi * 7) * 8 * (1 - _shake.value) + clash + hit,
+              clash * .6,
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                LayoutBuilder(builder: (_, box) => _field(box.biggest)),
+                if (_raid > 0) ...[
+                  _flash(
+                    BattlefieldPainter.raidMeet,
+                    90,
+                    const Alignment(.36, .3),
                   ),
-                ),
-            ],
-          ),
-        );
-      },
+                  _flash(
+                    BattlefieldPainter.raidBlow,
+                    240,
+                    const Alignment(.58, .12),
+                  ),
+                ],
+                _shout(),
+                if (_siege && _charge.value == 0) _guardianBar(),
+                if (!_charge.isAnimating &&
+                    _charge.value == 0 &&
+                    _strike.value == 0 &&
+                    _launch == null)
+                  SafeArea(
+                    minimum: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                    child: LayoutBuilder(
+                      builder: (_, box) => _panels(box.biggest),
+                    ),
+                  ),
+                if (_touch.isAnimating)
+                  IgnorePointer(
+                    child: CustomPaint(painter: TouchTrail(_trail, _now)),
+                  ),
+                if (_launch != null)
+                  PushLight(pushed: _pushed, wave: _touch.value, onPush: _go),
+                if (_wipe != null) WipeHand(wave: _touch.value, wiped: _wiped),
+                if (_launch != null || _wipe != null) _coach(),
+              ],
+            ),
+          );
+        },
+      ),
     ),
   );
 
@@ -338,7 +470,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         BattlefieldPainter.shoveAt(_raid) * .07 +
         (_raid > BattlefieldPainter.raidMeet &&
                 _raid < BattlefieldPainter.raidReturn
-            ? sin(_raid * 22) * .005
+            ? sin(_raid * 22 + _now * 30) * (.004 + .006 * _wiped)
             : 0);
     final run = Curves.easeInOut.transform((_seconds / 2).clamp(0.0, 1.0));
     final camera = .22 + run * .30;
@@ -347,6 +479,8 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     final shove = _failed || _battle.hintVisible && !_picking
         ? .45 + sin(_shake.value * pi) * .55
         : 0.0;
+    // The army leans the way it is pushed, and the fog leans back.
+    final lean = _pushed * (1 - ((_raid + _seconds) / .4).clamp(0.0, 1.0));
     final hop = _seconds > .1 && _seconds < 1.9
         ? sin(_seconds * 13).abs() * .035
         : win > 0
@@ -367,7 +501,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         raid: _raid,
         light: light,
         charge: _seconds,
-        shove: shove,
+        shove: shove - lean * .9,
         enter: arrive,
         ground: .60 + run * .08,
       ),
@@ -397,7 +531,12 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         Placed(
           Actor.commander,
           foot: view.at(
-            .37 - (1 - arrive) * .6 - shove * .03 + run * .14 + leap * .31,
+            .37 -
+                (1 - arrive) * .6 -
+                shove * .03 +
+                lean * .05 +
+                run * .14 +
+                leap * .31,
             .83 + run * .09 - hop - _jump * .13,
           ),
           height: .47 * view.scale,
@@ -447,6 +586,24 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     );
   }
 
+  /// What the player's hand can do right now.
+  Widget _coach() => SafeArea(
+    minimum: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+    child: Align(
+      alignment: Alignment.bottomCenter,
+      child: IgnorePointer(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: CrowSays(
+            _launch != null
+                ? 'Doğru! Şimdi sıra sende: ışığı parmağınla ileri sür!'
+                : 'Parmağını muhafızın üstünde gezdir, sisini dağıt!',
+          ),
+        ),
+      ),
+    ),
+  );
+
   static const _guardians = [
     'Unutkan Bekçi',
     'Dalgın Dev',
@@ -493,8 +650,14 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(8),
                   child: TweenAnimationBuilder<double>(
-                    tween: Tween(end: _left / _full),
-                    duration: pace(context, 500),
+                    tween: Tween(
+                      end:
+                          (_left == _after
+                              ? _after
+                              : _before - (_before - _after) * _wiped) /
+                          _full,
+                    ),
+                    duration: pace(context, _wipe == null ? 500 : 120),
                     builder: (_, value, _) => LinearProgressIndicator(
                       value: value,
                       minHeight: 13,
@@ -521,7 +684,7 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
         ? '−${_before - _after} sis!'
         : _raid > 0
         ? (_raid < BattlefieldPainter.raidMeet ? 'Saldır!' : null)
-        : _correct && _seconds == 0
+        : _correct && _seconds == 0 && _launch == null
         ? 'Doğru!'
         : _shake.isAnimating
         ? (_failed ? 'Kalkan!' : 'Az kaldı!')
