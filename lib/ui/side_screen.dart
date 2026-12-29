@@ -9,11 +9,13 @@ class SideScreen extends StatelessWidget {
     required this.title,
     required this.child,
     this.gold,
+    this.back = 'Kampa dön',
     super.key,
   });
 
   final String title;
   final int? gold;
+  final String back;
   final Widget child;
 
   @override
@@ -34,7 +36,7 @@ class SideScreen extends StatelessWidget {
             Row(
               children: [
                 IconButton(
-                  tooltip: 'Kampa dön',
+                  tooltip: back,
                   onPressed: () => Navigator.of(context).pop(),
                   style: IconButton.styleFrom(
                     backgroundColor: const Color(0xD90D242B),

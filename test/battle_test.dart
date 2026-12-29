@@ -33,6 +33,14 @@ void fail(Battle b) {
   b.continueAfterSolution();
 }
 
+/// Answers the giant's riddles until it falls.
+void defeat(Battle b) {
+  while (b.phase != BattlePhase.won) {
+    if (b.phase == BattlePhase.choosing) b.openGate();
+    right(b);
+  }
+}
+
 void main() {
   /// Frees the region under attack with first-try answers.
   int freeRegion(Battle b, [Difficulty level = Difficulty.hard]) {
@@ -56,8 +64,7 @@ void main() {
       [5, 5, 5, 5, 6, 6, 6, 8],
     );
     expect(b.atGate, isTrue);
-    b.openGate();
-    right(b);
+    defeat(b);
     expect((b.phase, b.stars), (BattlePhase.won, 3));
   });
 
@@ -172,8 +179,7 @@ void main() {
     b.openGate();
     fail(b);
     expect((b.atGate, b.phase), (true, BattlePhase.choosing));
-    b.openGate();
-    right(b);
+    defeat(b);
     expect((b.phase, b.stars), (BattlePhase.won, 3));
   });
 
@@ -184,8 +190,8 @@ void main() {
         gold: 0,
         siege: Siege(regions: 8, missed: misses),
         random: Random(1),
-      )..openGate();
-      right(b);
+      );
+      defeat(b);
       expect(b.stars, stars);
     }
   });
@@ -210,8 +216,7 @@ void main() {
       freeRegion(again);
     }
     expect(again.army, 10 + 8 * 10);
-    again.openGate();
-    right(again);
+    defeat(again);
     expect((again.army, again.securedRegions), (110, 9));
   });
 
@@ -279,6 +284,73 @@ void main() {
     expect(b.shields, 4);
     fail(b);
     expect((b.shields, b.phase), (3, BattlePhase.choosing));
+  });
+
+  test('the giant falls after three riddles, and its fog is remembered', () {
+    final b = Battle(
+      castle: fractionCastle,
+      gold: 0,
+      siege: const Siege(regions: 8),
+      random: Random(1),
+    );
+    expect((b.guardian, b.guardianLeft), (3, 3));
+    b.openGate();
+    right(b);
+    expect((b.guardianLeft, b.phase, b.gold), (2, BattlePhase.choosing, 0));
+    final later = Battle(
+      castle: fractionCastle,
+      gold: 0,
+      siege: b.siege,
+      random: Random(2),
+    );
+    expect(later.guardianLeft, 2);
+    defeat(later);
+    expect(later.gold, BattleRules.riddleGold);
+  });
+
+  test('a rider takes more fog with a right answer', () {
+    final b = withUnits()..choose(Difficulty.easy);
+    b.use(Unit.rider);
+    right(b);
+    expect(b.guardianLeft, 15 - 2 - Unit.riderPower);
+  });
+
+  test('a healer takes a wrong answer back', () {
+    var used = 0;
+    for (var seed = 0; seed < 20; seed++) {
+      final b = Battle(
+        castle: fractionCastle,
+        gold: 5,
+        units: Unit.values.toSet(),
+        random: Random(seed),
+      )..choose(Difficulty.easy);
+      if (!b.question!.chosen) continue;
+      used++;
+      expect(b.canUse(Unit.healer), isFalse);
+      wrong(b);
+      expect(b.gold, 4);
+      b.use(Unit.healer);
+      expect((b.gold, b.slips, b.hintVisible), (5, 1, true));
+      expect(b.wrongChoices, hasLength(1));
+      // Another slip is a hint again, not the end.
+      wrong(b);
+      expect(b.phase, BattlePhase.answering);
+      expect(b.shields, 3);
+      right(b);
+      expect(b.phase, BattlePhase.choosing);
+    }
+    expect(used, greaterThan(5));
+  });
+
+  test('an engineer brings another question', () {
+    final b = withUnits()..choose(Difficulty.medium);
+    final first = b.question!;
+    b.use(Unit.engineer);
+    expect(
+      '${b.question!.scene}${b.question!.prompt}${b.question!.answer}',
+      isNot('${first.scene}${first.prompt}${first.answer}'),
+    );
+    expect(b.canUse(Unit.engineer), isFalse);
   });
 
   test('without barracks no unit can be called', () {

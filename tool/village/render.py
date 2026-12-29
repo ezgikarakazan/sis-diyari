@@ -58,6 +58,7 @@ save("pasture", draw(9, cx=31, **ground)[..., :3], 84)
 save("canteen", draw(0, w=560, cy=.47))
 save("market", draw(35, w=560, cy=.55))
 save("bakery", draw(8, w=560, cy=.50))
+save("school", draw(10, w=560, cy=.50))
 save("level_front", draw(60, w=560, cy=.47))
 save("level_back", draw(61, w=560, cy=.47))
 save("scoop", draw(62, yaw=.35, pitch=.45, cx=.18, cy=.05, scale=1.5, w=240))
@@ -77,6 +78,8 @@ save("hive", draw(32, cy=.5, scale=1.5, w=240, **animal))
 save("pen", draw(36, cy=.05, scale=1.7, w=520, h=290))
 save("fox", trim(draw(33, cy=.58, scale=1.5, w=560, **animal)))
 save("owl", trim(draw(34, cy=.48, scale=1.5, w=560, **animal)))
+save("giant", np.hstack([draw(63, k, yaw=-.42, pitch=.16, cy=1.06, scale=2.5, w=560) for k in range(4)]))
+save("chest", np.hstack([draw(64, k, yaw=.45, pitch=.42, cy=.36, scale=1.45, w=240) for k in (0, 1)]))
 for name, model, cy, scale in (("fountain", 50, .5, 2.2), ("flowers", 51, .22, 1.9),
                                ("flags", 52, .65, 2.1), ("park", 53, .62, 1.9),
                                ("lamps", 54, .62, 1.6)):

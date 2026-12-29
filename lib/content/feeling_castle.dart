@@ -17,7 +17,7 @@ final feelingCastle = Castle(
       'niçin ağladığını bilmiyor.',
   after:
       'Bahçe yeniden gülüyor Komutanım! Ben de çok… mutluyum. Evet, adı buydu!',
-  templates: const [
+  templates: [
     QuestionTemplate(
       id: 'feeling-easy',
       topic: 'Duygular ve nedenleri',
@@ -47,6 +47,10 @@ final feelingCastle = Castle(
       topic: 'Gerçek ve mecaz anlam',
       difficulty: Difficulty.easy,
       build: _figurativeMeaning,
+      notes: [
+        for (final e in _figurative)
+          (word: _figure(e.word), meaning: '${capital(e.answer)}. ${e.scene}'),
+      ],
     ),
     QuestionTemplate(
       id: 'figurative-medium',
@@ -317,6 +321,8 @@ const _figurative = [
   ),
 ];
 
+String _figure(String word) => '${capital(word)} (mecaz)';
+
 Question _figurativeMeaning(Random r) {
   final entry = pick(r, _figurative);
   return wordQuestion(
@@ -328,6 +334,7 @@ Question _figurativeMeaning(Random r) {
     hint: 'Sözcük burada ilk akla gelen anlamıyla kullanılmamış.',
     solution: 'Sözcük mecaz, yani benzetme yoluyla kazandığı anlamdadır.',
     effort: _figurative.indexOf(entry),
+    word: _figure(entry.word),
   );
 }
 

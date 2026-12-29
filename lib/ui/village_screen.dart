@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../audio/game_audio.dart';
 import '../content/castles.dart';
 import '../content/village_unlocks.dart';
+import '../content/word_book.dart';
 import '../data/progress_store.dart';
 import '../domain/battle.dart';
 import '../domain/farm.dart';
@@ -16,8 +17,10 @@ import 'game_widgets.dart';
 import 'job_screen.dart';
 import 'pasture_screen.dart';
 import 'practice_screen.dart';
+import 'school_screen.dart';
 import 'theme.dart';
 import 'village_widgets.dart';
+import 'word_book_screen.dart';
 
 /// The player's village: buildings bought with gold, a field to sow, water and
 /// pick by hand, jobs for gold, and a plane that brings seeds. Pops with the
@@ -292,6 +295,7 @@ class _VillageScreenState extends State<VillageScreen>
         Building.bakery =>
           'Fırınımız tütüyor! ${Farm.wheatPerBatch} buğday getir, birlikte '
               'ekmek yapalım.',
+        Building.school => 'Okulumuz açıldı! Zil çaldı, öğretmenimiz sensin.',
         Building.market => '',
       };
     });
@@ -307,6 +311,15 @@ class _VillageScreenState extends State<VillageScreen>
           ? '${building.label} artık en güzel hâlinde. Bayraklara bak!'
           : '${building.label} büyüdü! Önüne çiçekler ve fenerler geldi.',
     );
+  }
+
+  Future<void> _teach() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => SchoolScreen(store: widget.store)),
+    );
+    if (!mounted) return;
+    GameAudio.instance.music(Music.camp);
+    setState(() => _news = null);
   }
 
   Future<void> _bake() async {
@@ -426,6 +439,13 @@ class _VillageScreenState extends State<VillageScreen>
       Building.canteen: .742,
       Building.mill: .905,
     };
+    final hill = house * .66;
+    final school = Rect.fromLTWH(
+      w * .413 - hill / 2,
+      y(.455) - hill * .94,
+      hill,
+      hill,
+    );
     return Stack(
       key: _stage,
       fit: StackFit.expand,
@@ -448,6 +468,9 @@ class _VillageScreenState extends State<VillageScreen>
                 excludeFromSemantics: true,
               ),
             ),
+        // The school stands further back, on the hill.
+        Positioned.fromRect(rect: school, child: _house(Building.school)),
+        Positioned.fromRect(rect: school, child: _sign(Building.school)),
         for (final MapEntry(key: building, value: x) in places.entries)
           Positioned(
             left: w * x - house / 2,
@@ -1144,10 +1167,19 @@ class _VillageScreenState extends State<VillageScreen>
                 ),
                 if (built) ...[
                   ...switch (building) {
-                    Building.library => _pages(choose),
+                    Building.library => [
+                      ..._pages(choose),
+                      const SizedBox(height: 6),
+                      _words(choose),
+                    ],
                     Building.barracks => _units(),
                     Building.canteen => _meal(choose),
                     Building.bakery => _oven(choose),
+                    Building.school => [
+                      _text(building.purpose),
+                      const SizedBox(height: 10),
+                      GameButton.text('Derse gir', onTap: () => choose(_teach)),
+                    ],
                     Building.mill ||
                     Building.market => [_text(building.purpose)],
                   },
@@ -1222,13 +1254,32 @@ class _VillageScreenState extends State<VillageScreen>
     for (final unit in Unit.values)
       Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: _text('${unit.label}: ${unit.power}.'),
+        child: _text(
+          _progress.units.contains(unit)
+              ? '${unit.label}: ${unit.power}.'
+              : '${unit.label}: Kışla ${Progress.barracksFor(unit)}. seviyeye '
+                    'çıkınca gelir.',
+        ),
       ),
     const Text(
       'Her bölgede birer kez çağırabilirsin.',
       style: TextStyle(fontSize: 15, height: 1.3, color: Palette.fog),
     ),
   ];
+
+  Widget _words(void Function(VoidCallback) choose) {
+    final (known, all) = wordCount(_progress, _progress.grade!);
+    return GameButton.text(
+      'Söz defteri: $known / $all',
+      onTap: () => choose(
+        () => Navigator.of(context).push<void>(
+          MaterialPageRoute(
+            builder: (_) => WordBookScreen(progress: _progress),
+          ),
+        ),
+      ),
+    );
+  }
 
   List<Widget> _pages(void Function(VoidCallback) choose) {
     final today = widget.store.today();

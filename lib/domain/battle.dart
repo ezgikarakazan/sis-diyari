@@ -18,6 +18,9 @@ abstract final class BattleRules {
   /// region takes about five or six questions and the last one eight.
   static const guardians = [15, 15, 15, 15, 18, 18, 18, 24];
 
+  /// The giant at the gate falls after this many riddles.
+  static const giantRiddles = 3;
+
   /// Up to this many questions missed twice still earn three or two stars.
   static const missesForThreeStars = 5;
   static const missesForTwoStars = 12;
@@ -56,7 +59,13 @@ enum AnswerResult { correct, hint, failed }
 /// Helpers from the army. Each can be used once in every region.
 enum Unit {
   archer('Okçu', 'Yanlış bir şıkkı eler'),
-  shieldBearer('Kalkancı', 'Bir kalkan ekler');
+  shieldBearer('Kalkancı', 'Bir kalkan ekler'),
+  rider('Atlı', 'Doğru cevabın fazladan sis dağıtır'),
+  healer('Şifacı', 'Yanlış cevabını siler, altınını geri verir'),
+  engineer('Mühendis', 'Soruyu başka bir soruyla değiştirir');
+
+  /// Fog a rider adds to a right answer.
+  static const riderPower = 3;
 
   const Unit(this.label, this.power);
 
@@ -143,6 +152,8 @@ class Battle {
   int _shields;
   int _missed;
   int _asked = 0;
+  int _slips = 0;
+  bool _riding = false;
   BattlePhase _phase = BattlePhase.choosing;
   Difficulty? _difficulty;
   QuestionTemplate? _template;
@@ -159,7 +170,8 @@ class Battle {
   int get steps => _steps;
 
   /// The fog this region's guardian started with, and what is left of it.
-  int get guardian => atGate ? 1 : BattleRules.guardians[_steps];
+  int get guardian =>
+      atGate ? BattleRules.giantRiddles : BattleRules.guardians[_steps];
   int get guardianLeft => max(0, guardian - _hits);
 
   /// Where to continue from next time. A castle that is won starts over.
@@ -181,11 +193,10 @@ class Battle {
   Difficulty? get difficulty => _difficulty;
   String? get topic => _template?.topic;
   bool get atGate => _steps >= BattleRules.pathLength;
-  bool get hintVisible =>
-      _phase == BattlePhase.answering && _wrongChoices.isNotEmpty;
+  bool get hintVisible => _phase == BattlePhase.answering && _slips > 0;
 
   /// Wrong answers given to the current question.
-  int get slips => _wrongChoices.length;
+  int get slips => _slips;
 
   /// Answers that can no longer be given: tried, or removed by the archers.
   Set<String> get wrongChoices => {..._wrongChoices, ..._removedChoices};
@@ -235,6 +246,10 @@ class Battle {
               _question!.choices.length - wrongChoices.length > 2,
         Unit.shieldBearer =>
           _phase == BattlePhase.answering || _phase == BattlePhase.choosing,
+        Unit.rider => _phase == BattlePhase.answering && !atGate,
+        Unit.healer =>
+          _phase == BattlePhase.answering && _wrongChoices.isNotEmpty,
+        Unit.engineer => _phase == BattlePhase.answering && _slips == 0,
       };
 
   void use(Unit unit) {
@@ -251,6 +266,15 @@ class Battle {
         );
       case Unit.shieldBearer:
         _shields++;
+      case Unit.rider:
+        _riding = true;
+      case Unit.healer:
+        // The wrong answer stays crossed out, but costs nothing any more.
+        _removedChoices.addAll(_wrongChoices);
+        _wrongChoices.clear();
+        _gold += BattleRules.wrongAnswerGold;
+      case Unit.engineer:
+        _ask(_template?.build ?? castle.riddle);
     }
   }
 
@@ -262,7 +286,7 @@ class Battle {
           !wrongChoices.contains(choice),
     );
     _learned = null;
-    if (_wrongChoices.isEmpty) _remember(choice == question.answer);
+    if (_slips == 0) _remember(choice == question.answer);
 
     if (choice == question.answer) {
       _advance();
@@ -273,6 +297,7 @@ class Battle {
       _gold = max(0, _gold - BattleRules.wrongAnswerGold);
     }
     _wrongChoices.add(choice);
+    _slips++;
     if (_wrongChoices.length == 1) return AnswerResult.hint;
 
     _shields--;
@@ -324,6 +349,11 @@ class Battle {
   void _advance() {
     final difficulty = _difficulty;
     if (difficulty == null) {
+      _hits++;
+      if (guardianLeft > 0) {
+        _phase = BattlePhase.choosing;
+        return;
+      }
       _gold += BattleRules.riddleGold;
       if (_secured <= BattleRules.pathLength) {
         _army += castle.villagers;
@@ -338,6 +368,7 @@ class Battle {
     _hits += _wrongChoices.isEmpty
         ? difficulty.power
         : BattleRules.secondChancePower;
+    if (_riding) _hits += Unit.riderPower;
     if (guardianLeft > 0) return;
     _steps++;
     _hits = 0;
@@ -401,6 +432,8 @@ class Battle {
     _question = question;
     _wrongChoices.clear();
     _removedChoices.clear();
+    _slips = 0;
+    _riding = false;
     _asked++;
     _phase = BattlePhase.answering;
   }

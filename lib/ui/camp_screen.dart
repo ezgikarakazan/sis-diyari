@@ -18,6 +18,7 @@ import 'medal_screen.dart';
 import 'report_screen.dart';
 import 'story_screen.dart';
 import 'theme.dart';
+import 'versus_screen.dart';
 import 'village_screen.dart';
 import 'wardrobe_screen.dart';
 import 'world.dart';
@@ -136,7 +137,7 @@ class _CampScreenState extends State<CampScreen> {
   Future<void> _openLand() async {
     final index = await Navigator.of(context).push<int>(
       MaterialPageRoute(
-        builder: (_) => LandMapScreen(progress: _progress, selected: _index),
+        builder: (_) => LandMapScreen(store: widget.store, selected: _index),
       ),
     );
     if (index == null || !mounted) return;
@@ -312,8 +313,9 @@ class _CampScreenState extends State<CampScreen> {
               _openMedals,
             ),
           ),
+          _round(Icons.groups_rounded, 'İki kişilik yarış', _openVersus),
           SizedBox(
-            width: 96,
+            width: 84,
             child: GameButton(
               onTap: _changeGrade,
               color: const Color(0xFFE9D8AE),
@@ -440,6 +442,7 @@ class _CampScreenState extends State<CampScreen> {
 
   Future<void> _openExam() => _open(ExamScreen(store: widget.store));
   Future<void> _openWardrobe() => _open(WardrobeScreen(store: widget.store));
+  Future<void> _openVersus() => _open(VersusScreen(grade: _grade));
   Future<void> _openMedals() => _open(MedalScreen(store: widget.store));
 
   Future<void> _openReport() async {

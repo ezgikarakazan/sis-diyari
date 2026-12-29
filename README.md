@@ -88,6 +88,18 @@ Between battles:
 - Wheat becomes bread in the bakery. The player reads a recipe and fills a jar
   with full, half, quarter and eighth cups, so every tray is a sum with
   fractions.
+- Idioms, proverbs and words that were answered correctly go into a word book in
+  the library.
+- Questions can be read aloud with the device's own Turkish voice.
+- A giant waits at the gate of every castle. It falls after three riddles, and
+  between them it throws fog balls to catch and stamps waves to jump over.
+- Better barracks bring a rider, a healer and an engineer to the archer and the
+  shield bearer.
+- At the school the player is the teacher: check a child's answer, put it right
+  and pick the explanation that helps.
+- Two players can pull a rope against each other on one device, each with
+  questions of their own school year.
+- Hidden chests with riddles turn up on the land map as regions are freed.
 - Every building has three levels. Each one gives more and looks better.
 - Büyük Kuşatma is an exam with one question on every topic. Each answer that is
   right at the first try knocks a stone out of the wall.

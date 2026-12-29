@@ -28,3 +28,21 @@ static void masts(V p,H*h){float yaw=.55f;V R=v(cosf(yaw),0,-sinf(yaw)),B=v(-sin
  V q=v(dot(p,R),p.y,dot(p,B)-.45f);for(int i=0;i<8;i++){float x0=-1.06f+.265f*i,x1=x0+.265f,s0=.12f*(1-powf(x0/1.06f,2)),s1=.12f*(1-powf(x1/1.06f,2));P(cap(q,v(x0,1.36f-s0,0),v(x1,1.36f-s1,0),.010f,.010f),CREAM);float xm=(x0+x1)/2,s=.12f*(1-powf(xm/1.06f,2));V k=sub(q,v(xm,1.35f-s,0));float t=cl(-k.y/.22f,0,1);P(mx(mx(fabsf(k.x)-.095f*(1-t),fabsf(k.z)-.012f),mx(k.y,-k.y-.22f))*.8f,i%4==0?RED:i%4==1?AMB:i%4==2?TEAL:v(.55f,.36f,.80f));}}
 // a measuring scoop full of flour
 static void scoop(V p,H*h){P(mx(cyl(p,v(0,0,0),.42f,.30f,.04f),-cyl(p,v(0,.10f,0),.37f,.30f,.02f)),v(.80f,.50f,.24f));P(tor(p,v(0,.29f,0),.40f,.03f),AMB);put(h,ell(p,v(0,.24f,0),v(.38f,.20f,.38f)),mul(WHITE,1.06f+.03f*sinf(p.x*30)*sinf(p.z*30)),.05f,.1f);P(cap(p,v(.42f,.18f,0),v(.86f,.24f,0),.05f,.06f),WOOD);P(tor(p,v(0,-.12f,0),.42f,.02f),AMB);}
+static void school(V p,H*h){base(p,h);V W=v(.93f,.80f,.60f),R=v(.20f,.42f,.72f);
+ P(box(p,v(0,.05f,-.15f),v(1.02f,.05f,.62f),.02f),STONE);
+ P(box(p,v(0,.38f,-.15f),v(.92f,.32f,.50f),.02f),mul(W,.97f+.04f*(sinf(p.y*46)>.6f)));
+ P(roof(p,v(0,.66f,-.15f),1.06f,.70f,.48f)-.01f,mul(R,.82f+.18f*fabsf(sinf((p.y+fabsf(p.z+.15f)*.2f)*36))));
+ // porch with the door, a clock above it and the bell tower
+ P(box(p,v(0,.50f,.42f),v(.25f,.46f,.22f),.02f),mul(W,1.05f));{V q=ry(sub(p,v(0,.94f,.28f)),1.5708f);P(roof(q,v(0,0,0),.44f,.34f,.30f)-.01f,R);}
+ P(box(p,v(0,.27f,.63f),v(.12f,.22f,.03f),.02f),DARK);P(len(sub(p,v(.07f,.27f,.67f)))-.018f,AMB);
+ {V q=rx(sub(p,v(0,.74f,.65f)),1.5708f);P(cyl(q,v(0,0,0),.125f,.02f,.01f),AMB);P(cyl(q,v(0,.014f,0),.100f,.02f,.01f),WHITE);}
+ P(cap(p,v(0,.74f,.688f),v(0,.81f,.688f),.012f,.010f),DARK);P(cap(p,v(0,.74f,.688f),v(.055f,.74f,.688f),.012f,.010f),DARK);
+ for(int i=-1;i<=1;i+=2){for(int j=-1;j<=1;j+=2)P(cap(p,v(.11f*i,1.05f,-.15f+.11f*j),v(.11f*i,1.40f,-.15f+.11f*j),.028f,.028f),WOOD);}
+ P(box(p,v(0,1.07f,-.15f),v(.17f,.05f,.17f),.01f),STONE);P(cone(p,v(0,1.40f,-.15f),.23f,.02f,.26f),R);P(len(sub(p,v(0,1.68f,-.15f)))-.04f,AMB);
+ P(sm(cone(p,v(0,1.17f,-.15f),.10f,.045f,.13f),len(sub(p,v(0,1.29f,-.15f)))-.05f,.03f),v(.98f,.72f,.18f));P(len(sub(p,v(0,1.15f,-.15f)))-.025f,DARK);
+ for(int i=0;i<4;i++){float x=(float[]){-.70f,-.42f,.42f,.70f}[i];P(box(p,v(x,.42f,.345f),v(.105f,.13f,.02f),.02f),WHITE);put(h,box(p,v(x,.42f,.358f),v(.08f,.105f,.02f),.01f),GLOW,0,.75f);}
+ put(h,box(p,v(.915f,.42f,-.15f),v(.02f,.12f,.10f),.01f),GLOW,0,.75f);
+ // blackboard on an easel, a pile of books
+ {V q=rx(ry(sub(p,v(.70f,.30f,.84f)),-.25f),-.15f);for(int i=-1;i<=1;i+=2)P(cap(q,v(.17f*i,.16f,-.02f),v(.21f*i,-.32f,.03f),.018f,.018f),WOOD);P(box(q,v(0,.06f,0),v(.24f,.17f,.018f),.01f),WOOD);P(box(q,v(0,.06f,.012f),v(.21f,.14f,.012f),.005f),v(.10f,.30f,.25f));for(int i=0;i<3;i++)P(cap(q,v(-.13f,.12f-.06f*i,.026f),v(.12f-.09f*(i==2),.12f-.06f*i,.026f),.008f,.008f),WHITE);}
+ for(int i=0;i<3;i++)P(box(ry(sub(p,v(-.62f,.04f+.065f*i,.80f)),.3f*i-.2f),v(0,0,0),v(.15f,.030f,.11f),.01f),i==0?RED:i==1?TEAL:AMB);
+ bush(p,h,-1.05f,.30f,.12f);bush(p,h,-.34f,.88f,.09f);bush(p,h,1.05f,.12f,.12f);}

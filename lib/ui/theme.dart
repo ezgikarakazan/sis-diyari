@@ -23,12 +23,14 @@ ThemeData buildTheme() {
   return ThemeData(
     colorScheme: scheme,
     fontFamily: 'Baloo2',
+    fontFamilyFallback: const ['Signs'],
     scaffoldBackgroundColor: Palette.night,
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(54),
         textStyle: const TextStyle(
           fontFamily: 'Baloo2',
+          fontFamilyFallback: ['Signs'],
           fontSize: 19,
           fontWeight: FontWeight.w700,
         ),

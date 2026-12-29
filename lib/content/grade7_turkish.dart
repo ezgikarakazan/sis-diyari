@@ -21,6 +21,7 @@ final eloquenceCastle = Castle(
       Difficulty.easy,
       prompt: 'Bu durum hangi deyimle anlatılır?',
       hint: 'Cümledeki davranışı ya da duyguyu bir deyimle özetle.',
+      note: answerNote,
       entries: const [
         (
           'Vezir, haksızlığı gördüğü hâlde ses çıkarmadı.',
@@ -72,6 +73,7 @@ final eloquenceCastle = Castle(
       Difficulty.medium,
       prompt: 'Bu olay hangi atasözüyle özetlenir?',
       hint: 'Olayın sonunda çıkarılacak dersi düşün.',
+      note: answerNote,
       entries: const [
         (
           'Köylüler birlik olunca koca kayayı yoldan çekti.',
@@ -125,6 +127,7 @@ final eloquenceCastle = Castle(
       Difficulty.hard,
       prompt: 'Buna anlamca en yakın atasözü hangisidir?',
       hint: 'İki atasözünün verdiği öğüt aynı olmalı.',
+      note: pairNote,
       entries: const [
         (
           '“Damlaya damlaya göl olur.”',

@@ -556,6 +556,7 @@ final insightCastle = Castle(
       Difficulty.easy,
       prompt: 'Tırnak içindeki sözcük burada ne anlama gelir?',
       hint: 'Sözcüğün yerine şıkları koy ve cümleyi yeniden oku.',
+      note: quotedNote,
       entries: const [
         (
           'Yazarın “sade” dili herkesi çekti.',
@@ -667,6 +668,7 @@ final insightCastle = Castle(
       Difficulty.hard,
       prompt: 'Tırnak içindeki sözle anlatılmak istenen nedir?',
       hint: 'Cümlenin öteki bölümü sözün anlamını açıklıyor.',
+      note: quotedNote,
       entries: const [
         (
           'Yazar “kendi mürekkebiyle” yazmalı, kimseyi taklit etmemeli.',

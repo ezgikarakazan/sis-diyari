@@ -39,6 +39,7 @@ class Question {
     this.hintBar,
     this.lock = false,
     this.effort = 0,
+    this.word,
   }) : choices = List.unmodifiable(choices),
        slots = const [] {
     if (choices.toSet().length != choices.length) {
@@ -63,6 +64,7 @@ class Question {
        choices = List.unmodifiable(shuffled),
        answer = pairs.values.join(separator),
        hintBar = null,
+       word = null,
        lock = false {
     if (shuffled.toSet().length != pairs.length ||
         !shuffled.toSet().containsAll(pairs.values)) {
@@ -97,6 +99,9 @@ class Question {
   /// the order matters, not the size.
   final int effort;
 
+  /// The word or saying a right answer adds to the word book.
+  final String? word;
+
   bool get arranged => slots.isNotEmpty;
 
   /// Whether one of the choices is simply tapped.
@@ -113,6 +118,9 @@ class Question {
   }
 }
 
+/// A page of the word book: an idiom, a proverb or a word, and its meaning.
+typedef WordNote = ({String word, String meaning});
+
 /// A question pattern whose numbers change on every call. Questions are not
 /// fixed text, so a repeat makes the child recall the method, not the answer.
 class QuestionTemplate {
@@ -121,6 +129,7 @@ class QuestionTemplate {
     required this.topic,
     required this.difficulty,
     required this.build,
+    this.notes = const [],
     this.teacherApproved = false,
   });
 
@@ -130,6 +139,9 @@ class QuestionTemplate {
   final String topic;
   final Difficulty difficulty;
   final Question Function(Random random) build;
+
+  /// Every word these questions can add to the word book.
+  final List<WordNote> notes;
 
   /// A question is a draft until a teacher approves it.
   final bool teacherApproved;
