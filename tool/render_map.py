@@ -17,8 +17,14 @@ MAPS=dict(
   biomes='camp pine mountain village mesa fields hamlet pine mesa castle'.split(),peaks=[(2,.075,340,.02,-.08),(2,.06,240,.11,-.03),(4,.045,150,.10,.00),(8,.05,170,.00,.09),(9,.06,200,.17,-.01),(9,.05,150,-.05,-.13)],roof='A8503A'),
  feelings=dict(seed=52,centres=shift([(.30,.77),(.28,.46),(.46,.20),(.78,.15),(1.10,.21),(1.34,.43),(1.28,.73),(.98,.83),(.66,.78),(.80,.49)],.10),river=None,grass=('86B45C','A4C46A','5F9A50'),
   biomes='camp autumn village lavender pine mountain orchard fields autumn castle'.split(),peaks=[(5,.07,300,.11,-.02),(5,.05,200,.08,.07),(1,.05,140,-.10,.00),(9,.045,120,-.15,.02),(9,.045,120,.16,.00)],roof='3F7F86'),
- land=dict(seed=71,centres=[(.92,.56),(1.22,.33),(1.52,.25),(.62,.32),(.33,.25),(.54,.71),(1.28,.74),(.93,.86)],river=None,castles=[1,2,3,4],
-  biomes='camp castle castle castle castle lake dunes harbour'.split(),roads=[(0,1),(1,2),(0,3),(3,4)],peaks=[(1,.06,240,.15,.02),(2,.07,320,.13,-.02),(2,.055,240,-.02,-.13),(4,.05,120,-.14,.02),(5,.05,110,-.13,.03)],roofs=dict([(1,'4B6E8C'),(2,'A8503A'),(3,'8A5A9E'),(4,'3F7F86')])),
+ light=dict(seed=83,centres=shift([(.22,.72),(.48,.80),(.78,.80),(1.08,.76),(1.34,.62),(1.24,.36),(.98,.20),(.68,.22),(.38,.36),(.80,.50)],.12),river=[(1.86,.36),(1.62,.44),(1.30,.52),(1.12,.60),(.98,.66),(.80,.66),(.60,.60),(.46,.58),(.24,.52),(-.02,.50)],grass=('6FB08A','93C9A0','4F9672'),
+  biomes='camp orchard village lavender pine hamlet mountain pinevillage fields castle'.split(),peaks=[(6,.07,320,.10,-.03),(6,.05,220,-.10,-.05),(5,.05,150,.13,-.05),(9,.045,120,-.15,-.02),(8,.05,130,-.12,-.05)],roof='3E8FB0'),
+ caravan=dict(seed=97,centres=[(1.62,.26),(1.36,.20),(1.06,.22),(.78,.28),(.48,.24),(.30,.48),(.46,.76),(.80,.80),(1.12,.74),(1.44,.62)],river=None,grass=('CDB06A','DDC584','B0935A'),
+  biomes='camp mesa dunes village mesa dunes hamlet fields dunes castle'.split(),peaks=[(4,.06,230,-.10,-.05),(3,.05,170,.10,-.09),(5,.06,250,-.12,.00),(9,.055,180,.15,-.02),(9,.045,130,-.15,.02),(1,.05,150,.05,-.11)],roof='C98A2E'),
+ harbour=dict(seed=112,centres=shift([(.24,.26),(.54,.18),(.86,.18),(1.16,.26),(1.30,.50),(1.06,.62),(.76,.52),(.42,.56),(.58,.82),(1.02,.86)],.13),river=[(1.12,-.02),(1.13,.10),(1.10,.22),(1.12,.34),(1.10,.46)],grass=('7FA66A','A0C088','5E8C58'),
+  biomes='camp pine hamlet harbour autumn village lavender pinevillage harbour castle'.split(),peaks=[(1,.06,240,-.06,-.07),(4,.06,220,.13,-.02),(7,.05,160,-.13,.00),(9,.05,150,.16,-.03)],roof='2F4F7A'),
+ land=dict(seed=71,centres=[(.92,.56),(1.22,.33),(1.52,.25),(.62,.32),(.33,.25),(.54,.71),(1.28,.74),(.93,.86)],river=None,castles=[1,2,3,4,5,6,7],
+  biomes='camp castle castle castle castle lake dunes harbour'.split(),roads=[(0,1),(1,2),(0,3),(3,4),(0,5),(0,6),(0,7)],peaks=[(1,.06,240,.15,.02),(2,.07,320,.13,-.02),(2,.055,240,-.02,-.13),(4,.05,120,-.14,.02),(5,.05,110,-.13,.03)],roofs=dict([(1,'4B6E8C'),(2,'A8503A'),(3,'8A5A9E'),(4,'3F7F86'),(5,'3E8FB0'),(6,'C98A2E'),(7,'2F4F7A')])),
 )
 NAME=sys.argv[1] if len(sys.argv)>1 else 'all'
 if NAME=='all':
@@ -57,7 +63,7 @@ hc=[h[int(b*M),int(a*U)] for a,b in C]
 for i in CASTLES: hc[i]+=40
 for i in range(N):
     f=1-ss(.055,.13 if i in CASTLES else .115,dc[i]); h=h*(1-f)+(hc[i]*.55+22)*f
-if 'lake' in BIO: k=BIO.index('lake'); q=np.hypot((u-C[k][0])/1.25,(v-C[k][1]+.01)*AS)+(n3-.5)*.02; h=h*ss(.045,.075,q)+4*(1-ss(.045,.075,q))
+if 'lake' in BIO: k=BIO.index('lake'); q=np.hypot((u-C[k][0]-.035)/1.5,(v-C[k][1]-.088)*AS)+(n3-.5)*.02; h=h*ss(.026,.045,q)+4*(1-ss(.026,.045,q)) # below the gate
 # river
 def dist_line(pts,k=10):
     m=np.ones((M//2,W//2),'u1'); p=np.array([[a*U/2,b*M/2] for a,b in pts],'f4')

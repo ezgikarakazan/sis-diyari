@@ -30,11 +30,20 @@ class Lesson {
   ];
 }
 
-/// A topic of the school year, and where it belongs.
+/// A topic of a school year, and where it belongs.
 typedef Topic = ({Castle castle, String name});
 
-List<Topic> topicsOf(int grade) => [
-  for (final castle in castlesOf(grade))
+/// The topics of the first chapter.
+List<Topic> topicsOf(int grade) => _topics(castlesOf(grade));
+
+/// Every topic of a school year, science and social studies included.
+List<Topic> allTopicsOf(int grade) => _topics(subjectCastlesOf(grade));
+
+/// The topics the player has reached.
+List<Topic> openTopics(Progress progress) => _topics(openSubjects(progress));
+
+List<Topic> _topics(List<Castle> castles) => [
+  for (final castle in castles)
     for (final name in {for (final t in castle.templates) t.topic})
       (castle: castle, name: name),
 ];
@@ -47,7 +56,7 @@ List<Topic> topicsToTeach(Progress progress, Random random) {
     return record.asked == 0 ? .75 : record.share;
   }
 
-  final all = topicsOf(progress.grade!)..shuffle(random);
+  final all = openTopics(progress)..shuffle(random);
   final order = [for (final topic in all) (topic, share(topic))]
     ..sort((a, b) => a.$2.compareTo(b.$2));
   return [for (final (topic, _) in order.take(3)) topic];

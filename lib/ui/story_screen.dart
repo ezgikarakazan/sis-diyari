@@ -165,6 +165,79 @@ const _ending = [
   ),
 ];
 
+const _harbour = [
+  _Beat(
+    'Uzak Liman’ın feneri yandı. Işığın altında yosunlu, eski bir taş göründü.',
+    light: .4,
+    fog: .5,
+    camera: .86,
+    lantern: 1,
+    sound: Sfx.freed,
+  ),
+  _Beat(
+    'Bu taşı tanıyorum… Üstünde benim adım yazıyor. Ama okuyunca içim hiç '
+    'ısınmıyor.',
+    speaker: 'Unutturan',
+    light: .4,
+    fog: .5,
+    camera: .45,
+    keeper: 1,
+  ),
+  _Beat(
+    'Belki de yanlış okuyorsundur! Komutanım, taşa birlikte bakalım mı?',
+    speaker: 'Mürekkep',
+    light: .45,
+    fog: .4,
+    camera: .62,
+    crow: 1,
+    commander: 1,
+  ),
+];
+
+const _farewell = [
+  _Beat(
+    'Umut… Umut Turan. Benim adım bu! Ben bu limanın fener bekçisiydim.',
+    speaker: 'Umut Turan',
+    light: .85,
+    fog: .1,
+    camera: .3,
+    keeper: 1,
+    sound: Sfx.freed,
+  ),
+  _Beat(
+    'Bir gece adımı unuttum. Sormaya utandım, sustum. Sustukça sis büyüdü, '
+    'bütün diyarı kapladı.',
+    speaker: 'Umut Turan',
+    light: .8,
+    fog: .15,
+    camera: .3,
+    keeper: 1,
+  ),
+  _Beat(
+    'Sormak ayıp değil ki! Ben mektubu nereye koyduğumu her gün sorarım. '
+    'Bundan sonra feneri birlikte yakarız.',
+    speaker: 'Mürekkep',
+    light: .95,
+    fog: 0,
+    camera: .62,
+    lantern: 1,
+    crow: 1,
+    commander: 1,
+  ),
+  _Beat(
+    'Yedi kalenin yedi kandili de yanıyor. Diyarda herkes biliyor: Unutan '
+    'sorar, soran öğrenir.',
+    light: 1,
+    fog: 0,
+    camera: .3,
+    lantern: 1,
+    crow: 1,
+    commander: 1,
+    army: 1,
+    sound: Sfx.victory,
+  ),
+];
+
 /// A story told in pictures. The player sets the pace.
 class StoryScreen extends StatefulWidget {
   /// The story that opens the game.
@@ -178,6 +251,24 @@ class StoryScreen extends StatefulWidget {
     : _beats = _ending,
       _lastLabel = 'Kampa dön',
       _soldiers = army;
+
+  /// The Unutturan finds his name on a stone, once the last castle is free.
+  const StoryScreen.harbour({
+    required this.onDone,
+    required int army,
+    super.key,
+  }) : _beats = _harbour,
+       _lastLabel = 'Taşa bak',
+       _soldiers = army;
+
+  /// The end of the story, when he knows his name again.
+  const StoryScreen.farewell({
+    required this.onDone,
+    required int army,
+    super.key,
+  }) : _beats = _farewell,
+       _lastLabel = 'Kampa dön',
+       _soldiers = army;
 
   final List<_Beat> _beats;
   final String _lastLabel;

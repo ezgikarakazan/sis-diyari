@@ -78,30 +78,25 @@ an item in the same pull request that finishes it.
 26. [x] The insides of six buildings, with texts to read in the library, a shooting
     range, shared meals and gears to turn
 
+27. [x] The second chapter: Işıkgöl with science, Kervanyolu with social studies
+    and Uzak Liman with every topic of the year, for years 5 to 8
+28. [x] The Unutturan finds his own name, and the story ends
+29. [x] Class tests with a code, where a teacher picks the topics
+
 ## To do
 
-Everything the owner has asked for so far is done. The second chapter needs new
-questions and a teacher first: more regions, science and social studies castles,
-and a class mode.
+Everything the owner has asked for so far is done.
 
 Nothing is sold in the game before the owner decides on it. If that happens, it
 stays on the parents' page: never gold, soldiers, water or shorter waiting.
 
 ## Needs a person
 
-- [ ] Teacher approval of all questions, years 5 to 8, of the market sums, riddles
+- [ ] Teacher approval of all maths, Turkish, science and social studies
+      questions, years 5 to 8, of the market sums, riddles
       and recipes, and of the eight library texts
 - [ ] A test on real phones, including an older one
 - [ ] Terms of use for the generated pictures, and the final licence choice
 - [ ] Pictures for the bridge engineer, Kesir Köprüsü and Sözvadi
 - [ ] A name for the store, a signing key and a store account
 - [ ] A trial with 5–10 children, with their parents' permission
-
-## Ideas for the second chapter
-
-Only after the trial shows what children enjoy.
-
-- Işıkgöl, Kervanyolu and Uzak Liman, already waiting on the land map
-- The Unutturan looks for his own name, as the ending promises
-- Science and social studies castles
-- A class mode, where a teacher picks the topics

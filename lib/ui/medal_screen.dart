@@ -29,6 +29,8 @@ class _MedalScreenState extends State<MedalScreen> {
     Medal.region: Icons.flag_rounded,
     Medal.castle: Icons.castle_rounded,
     Medal.land: Icons.public_rounded,
+    Medal.horizon: Icons.sailing_rounded,
+    Medal.friend: Icons.favorite_rounded,
     Medal.harvest: Icons.eco_rounded,
     Medal.farmer: Icons.agriculture_rounded,
     Medal.sale: Icons.storefront_rounded,

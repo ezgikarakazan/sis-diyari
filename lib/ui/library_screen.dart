@@ -30,7 +30,7 @@ class LibraryScreen extends StatefulWidget {
 }
 
 class _LibraryScreenState extends State<LibraryScreen> {
-  late final _topics = topicsOf(widget.store.value.grade!);
+  late final _topics = openTopics(widget.store.value);
   int? _open;
   String? _news;
 
@@ -118,7 +118,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  /// Two rows of six on the empty shelf.
+  /// Two rows on the empty shelf.
   Widget _book(int i, Topic topic, RoomSpace space) {
     final half = (_topics.length / 2).ceil();
     final row = i ~/ half;
