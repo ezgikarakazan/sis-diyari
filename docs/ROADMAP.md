@@ -75,6 +75,8 @@ an item in the same pull request that finishes it.
     gate, and hidden chests with riddles on the land map
 25. [x] A school where the player explains topics, and a race for two on one
     device
+26. [x] The insides of six buildings, with texts to read in the library, a shooting
+    range, shared meals and gears to turn
 
 ## To do
 
@@ -87,7 +89,8 @@ stays on the parents' page: never gold, soldiers, water or shorter waiting.
 
 ## Needs a person
 
-- [ ] Teacher approval of all questions, years 5 to 8, and of the market sums
+- [ ] Teacher approval of all questions, years 5 to 8, of the market sums, riddles
+      and recipes, and of the eight library texts
 - [ ] A test on real phones, including an older one
 - [ ] Terms of use for the generated pictures, and the final licence choice
 - [ ] Pictures for the bridge engineer, Kesir Köprüsü and Sözvadi

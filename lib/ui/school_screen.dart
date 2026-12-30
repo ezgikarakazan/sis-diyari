@@ -139,6 +139,12 @@ class _SchoolScreenState extends State<SchoolScreen>
     body: Stack(
       fit: StackFit.expand,
       children: [
+        Image.asset(
+          'assets/images/room_school.webp',
+          fit: BoxFit.cover,
+          alignment: const Alignment(0, .6),
+          excludeFromSemantics: true,
+        ),
         AnimatedBuilder(
           animation: _clock,
           builder: (_, _) => CustomPaint(
@@ -440,7 +446,7 @@ class _Blackboard extends StatelessWidget {
   );
 }
 
-/// A sunny classroom with the children in it.
+/// The children in the classroom.
 class _Classroom extends CustomPainter {
   _Classroom(this.seconds, {required this.child, required this.happy});
 
@@ -453,77 +459,6 @@ class _Classroom extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Size(width: w, height: h) = size;
-    final wall = Rect.fromLTRB(0, 0, w, h * .66);
-    canvas.drawRect(
-      wall,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFF7E3B8), Color(0xFFE9C98D)],
-        ).createShader(wall),
-    );
-    // Windows on both sides, with the hills outside.
-    for (final x in [.03, .84]) {
-      final pane = Rect.fromLTWH(w * x, h * .20, w * .13, h * .32);
-      final sky = Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF9FD8F2), Color(0xFFDDF3F0)],
-        ).createShader(pane);
-      canvas
-        ..drawRRect(
-          RRect.fromRectAndRadius(pane.inflate(7), const Radius.circular(10)),
-          Paint()..color = const Color(0xFF9C6A36),
-        )
-        ..drawRect(pane, sky)
-        ..save()
-        ..clipRect(pane)
-        ..drawCircle(
-          pane.bottomLeft + Offset(pane.width * .2, pane.height * .35),
-          pane.width * .75,
-          Paint()..color = const Color(0xFF8DBB5A),
-        )
-        ..drawCircle(
-          pane.bottomRight + Offset(0, pane.height * .45),
-          pane.width * .8,
-          Paint()..color = const Color(0xFF6FA548),
-        )
-        ..restore();
-      final bar = Paint()
-        ..color = const Color(0xFF9C6A36)
-        ..strokeWidth = 5;
-      canvas
-        ..drawLine(pane.topCenter, pane.bottomCenter, bar)
-        ..drawLine(pane.centerLeft, pane.centerRight, bar);
-    }
-    // Wooden floor.
-    final floor = Rect.fromLTRB(0, h * .66, w, h);
-    canvas
-      ..drawRect(
-        floor,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFB8803F), Color(0xFF8E5C2A)],
-          ).createShader(floor),
-      )
-      ..drawRect(
-        Rect.fromLTRB(0, h * .645, w, h * .668),
-        Paint()..color = const Color(0xFF7E5226),
-      );
-    final gap = Paint()
-      ..color = const Color(0x40512F10)
-      ..strokeWidth = 2;
-    for (var i = -8; i <= 8; i++) {
-      canvas.drawLine(
-        Offset(w * (.5 + i * .07), floor.top),
-        Offset(w * (.5 + i * .16), h),
-        gap,
-      );
-    }
     final batch = SpriteBatch(SpriteSheet.soldiers);
     final shadow = Paint()
       ..color = Colors.black.withValues(alpha: .25)
@@ -550,7 +485,7 @@ class _Classroom extends CustomPainter {
       pupil(child, .5, .73, .48);
     } else {
       for (var i = 0; i < 3; i++) {
-        pupil(i, .19 + i * .31, .72, .40);
+        pupil(i, .19 + i * .31, .79, .44);
       }
     }
     batch.draw(canvas);

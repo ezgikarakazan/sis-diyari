@@ -100,6 +100,11 @@ Between battles:
 - Two players can pull a rope against each other on one device, each with
   questions of their own school year.
 - Hidden chests with riddles turn up on the land map as regions are freed.
+- The buildings can be entered. In the library every topic is a book on the
+  shelf, short texts with questions lie on the reading stand, and the word book
+  is on the desk. At the barracks sums are solved by shooting at the right
+  target, in the canteen bread is shared between two tables, and in the mill a
+  big gear is turned as often as the sum says.
 - Every building has three levels. Each one gives more and looks better.
 - Büyük Kuşatma is an exam with one question on every topic. Each answer that is
   right at the first try knocks a stone out of the wall.
@@ -145,7 +150,7 @@ the same picture, larger.
 | `lib/data` | Saving and loading progress |
 | `lib/content` | Castles and question templates |
 | `lib/audio` | Music and sound effects. Silent in tests |
-| `lib/ui` | Screens. `world.dart` draws light, fog and characters, `conquest_map.dart` a castle's map, `land_map_screen.dart` the whole land, `village_screen.dart` the village, field and plane, `job_screen.dart` the village jobs, `pasture_screen.dart` the farm and companions, `market_screen.dart` the market, `bakery_screen.dart` the bakery, `exam_screen.dart` the exam, `report_screen.dart` the parents' page, `duel_view.dart` the question and charge, `arrange_board.dart` matching and ordering, `battlefield.dart` the army and fog creatures |
+| `lib/ui` | Screens. `world.dart` draws light, fog and characters, `conquest_map.dart` a castle's map, `land_map_screen.dart` the whole land, `village_screen.dart` the village, field and plane, `job_screen.dart` the village jobs, `pasture_screen.dart` the farm and companions, `market_screen.dart` the market, `library_screen.dart`, `barracks_screen.dart`, `canteen_screen.dart`, `mill_screen.dart` and `bakery_screen.dart` the insides of the buildings, `reading_screen.dart` the texts, `exam_screen.dart` the exam, `report_screen.dart` the parents' page, `duel_view.dart` the question and charge, `arrange_board.dart` matching and ordering, `battlefield.dart` the army and fog creatures |
 | `tool` | Scripts that generate the pictures and sounds |
 
 Questions are templates that produce new numbers every time, not fixed text.
