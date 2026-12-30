@@ -9,23 +9,41 @@ import '../domain/question.dart';
 import 'duel_view.dart';
 import 'theme.dart';
 
-/// One question on a foggy page. Pops with true when the topic is learned,
-/// false when it was answered, and null when it was missed.
+/// One question on a topic, usually from a foggy page. Pops with true when the
+/// topic is learned, false when it was answered, and null when it was missed.
 class PracticeScreen extends StatefulWidget {
-  const PracticeScreen({required this.store, required this.page, super.key});
+  const PracticeScreen({required this.store, required this.page, super.key})
+    : castleId = null,
+      topic = null;
+
+  /// A topic that is not foggy, just to get better at it.
+  const PracticeScreen.topic({
+    required this.store,
+    required String this.castleId,
+    required String this.topic,
+    super.key,
+  }) : page = null;
 
   final ProgressStore store;
-  final FoggyPage page;
+  final FoggyPage? page;
+  final String? castleId;
+  final String? topic;
 
   @override
   State<PracticeScreen> createState() => _PracticeScreenState();
 }
 
 class _PracticeScreenState extends State<PracticeScreen> {
-  late final Battle battle = widget.store.value.startPractice(
-    castleById(widget.page.castleId)!,
-    widget.page,
-  )..choose(Difficulty.easy);
+  late final Battle battle = switch (widget.page) {
+    final page? => widget.store.value.startPractice(
+      castleById(page.castleId)!,
+      page,
+    )..choose(Difficulty.easy),
+    null => widget.store.value.startExamQuestion(
+      castleById(widget.castleId!)!,
+      widget.topic!,
+    )..choose(Difficulty.medium),
+  };
 
   @override
   void initState() {

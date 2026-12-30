@@ -8,6 +8,8 @@ enum Medal {
   lantern('Bilgi kandili', '100 doğru cevap', 100, _right),
   sage('Bilge', '500 doğru cevap', 500, _right),
   poet('Söz ustası', 'Söz defterine 25 söz yaz', 25, _words),
+  reader('Kitap kurdu', 'Kütüphanede 2 metin oku', 2, _read),
+  archer('Keskin nişancı', '5 talim bitir', 5, _drills),
   region('İlk adım', '1 bölge kurtar', 1, _regions),
   castle('Kale fatihi', '1 kale kurtar', 1, _castles),
   land('Diyarın kahramanı', '4 kale kurtar', 4, _castles),
@@ -41,6 +43,8 @@ enum Medal {
 
 int _right(Progress p) => p.countOf(Count.right);
 int _words(Progress p) => p.words.length;
+int _read(Progress p) => p.read.length;
+int _drills(Progress p) => p.countOf(Count.drills);
 int _regions(Progress p) => p.regionsFreed;
 int _castles(Progress p) =>
     p.castles.values.where((castle) => castle.freed).length;

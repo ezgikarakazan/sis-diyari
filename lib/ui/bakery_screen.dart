@@ -82,26 +82,10 @@ class _BakeryScreenState extends State<BakeryScreen> {
       fit: StackFit.expand,
       children: [
         Image.asset(
-          'assets/images/village.webp',
+          'assets/images/room_bakery.webp',
           fit: BoxFit.cover,
-          alignment: const Alignment(0, .5),
+          alignment: const Alignment(0, .2),
           excludeFromSemantics: true,
-        ),
-        LayoutBuilder(
-          builder: (_, box) => Stack(
-            children: [
-              Positioned(
-                left: box.maxWidth * .70,
-                top: box.maxHeight * .16,
-                width: box.maxHeight * .60,
-                height: box.maxHeight * .60,
-                child: BuildingPicture(
-                  Building.bakery,
-                  level: _progress.level(Building.bakery),
-                ),
-              ),
-            ],
-          ),
         ),
         SafeArea(
           minimum: const EdgeInsets.fromLTRB(12, 8, 12, 10),

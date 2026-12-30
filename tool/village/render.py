@@ -55,6 +55,11 @@ animal = dict(yaw=.55, pitch=.28)
 
 save("village", draw(9, cx=0, **ground)[..., :3], 84)
 save("pasture", draw(9, cx=31, **ground)[..., :3], 84)
+inside = dict(yaw=0, pitch=.13, cy=1.95, eye=5.4, scale=.60, w=1600, h=893)
+for k, name in enumerate(("library", "barracks", "canteen", "mill", "bakery", "school")):
+    save(f"room_{name}", draw(70 + k, **inside)[..., :3], 84)
+save("gears", np.hstack([draw(76, n, yaw=0, pitch=0, cy=0, scale=2.6, w=360) for n in (8, 12, 16, 24)]))
+save("spines", np.hstack([draw(77, k, yaw=.12, pitch=.05, cy=.5, scale=1.12, w=64, h=160) for k in range(4)]))
 save("canteen", draw(0, w=560, cy=.47))
 save("market", draw(35, w=560, cy=.55))
 save("bakery", draw(8, w=560, cy=.50))

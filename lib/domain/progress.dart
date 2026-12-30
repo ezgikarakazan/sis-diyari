@@ -182,7 +182,7 @@ enum Building {
 }
 
 /// Things that are counted, for the badge book.
-enum Count { right, picked, sold, meals, baked, lessons }
+enum Count { right, picked, sold, meals, baked, lessons, drills }
 
 /// First tries at one topic, for the parents' page.
 class TopicRecord {
@@ -235,6 +235,7 @@ class Progress {
     this.words = const {},
     this.chests = const {},
     this.lockedChests = const {},
+    this.read = const {},
   });
 
   /// Missing or odd values fall back to those of a new game.
@@ -346,6 +347,10 @@ class Progress {
         if (json['chests'] case final List<Object?> chests)
           ...chests.whereType<String>(),
       },
+      read: {
+        if (json['read'] case final List<Object?> read)
+          ...read.whereType<String>(),
+      },
       lockedChests: {
         if (json['lockedChests'] case final Map<String, Object?> locked)
           for (final MapEntry(:key, :value) in locked.entries)
@@ -413,6 +418,18 @@ class Progress {
   final Map<String, int> lockedChests;
 
   static const chestGold = 25;
+
+  /// Texts of the library that were read, with their questions answered.
+  final Set<String> read;
+
+  /// Gold for every question about a text that is right at the first try.
+  static const readingGold = 4;
+
+  /// Gold for turning the gears the right number of times.
+  static const gearGold = 5;
+
+  /// Villagers who join as well when a meal was shared out right at once.
+  static const fairMeal = 2;
 
   static const _examsKept = 20;
 
@@ -575,6 +592,18 @@ class Progress {
     );
   }
 
+  /// A text was read. It pays only the first time.
+  Progress finishReading(String id, int right) => read.contains(id)
+      ? this
+      : copyWith(gold: gold + right * readingGold, read: {...read, id});
+
+  /// A round at the shooting range, with a coin for every first shot that hit.
+  Progress finishDrill(int hits) =>
+      copyWith(gold: gold + hits, counts: _counted(Count.drills));
+
+  Progress turnGears({required bool right}) =>
+      copyWith(gold: gold + (right ? gearGold : 1));
+
   /// A lesson is over. Every question explained without a slip earns more.
   Progress finishLesson(int clean) => copyWith(
     gold: gold + perk(Building.school) + 2 * clean,
@@ -592,12 +621,12 @@ class Progress {
       buildings.contains(Building.canteen) && farm.food >= Building.mealFood;
 
   /// A meal for everyone. Villagers who have eaten join the army.
-  Progress serve() {
+  Progress serve({bool right = false}) {
     if (!canServe) throw StateError('No meal can be served');
     return copyWith(
       farm: farm.eat(Building.mealFood),
       counts: _counted(Count.meals),
-      army: army + perk(Building.canteen),
+      army: army + perk(Building.canteen) + (right ? fairMeal : 0),
     );
   }
 
@@ -698,6 +727,7 @@ class Progress {
     Set<String>? words,
     Set<String>? chests,
     Map<String, int>? lockedChests,
+    Set<String>? read,
   }) => Progress(
     grade: grade ?? this.grade,
     gold: gold ?? this.gold,
@@ -722,6 +752,7 @@ class Progress {
     words: words ?? this.words,
     chests: chests ?? this.chests,
     lockedChests: lockedChests ?? this.lockedChests,
+    read: read ?? this.read,
   );
 
   /// Takes over a battle after an answer. Call it once per answer, because it
@@ -858,6 +889,7 @@ class Progress {
     'words': [...words],
     'chests': [...chests],
     'lockedChests': lockedChests,
+    'read': [...read],
     'medals': [
       for (final medal in Medal.values)
         if (medalsSeen.contains(medal)) medal.name,

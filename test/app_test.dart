@@ -629,7 +629,16 @@ void main() {
     expect(store.value.gold, 3 * Building.mill.perks.first);
 
     await tapOn(tester, find.bySemanticsLabel('Yemekhane'));
-    await tapOn(tester, find.text('Sofra kur'));
+    await tapOn(tester, find.text('İçeri gir'));
+    // Two wrong tables, then the explanation: the meal is served all the same.
+    final basket = find.textContaining('Kalan: ');
+    while (tester.widget<Text>(basket).data != 'Kalan: 0') {
+      await tapOn(tester, find.bySemanticsLabel('Mavi masa: 5 ekmek koy'));
+    }
+    await tapOn(tester, find.text('Sofrayı kur'));
+    await tapOn(tester, find.text('Sofrayı kur'));
+    await tapOn(tester, find.text('Anladım, sofrayı kur'));
+    await tapOn(tester, find.text('Köye dön'));
     expect(
       store.value.army,
       BattleRules.startingArmy + Building.canteen.perks.first,

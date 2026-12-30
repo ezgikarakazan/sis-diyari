@@ -8,12 +8,15 @@ import '../content/castles.dart';
 import '../content/village_unlocks.dart';
 import '../content/word_book.dart';
 import '../data/progress_store.dart';
-import '../domain/battle.dart';
 import '../domain/farm.dart';
 import '../domain/progress.dart';
 import '../domain/ware.dart';
 import 'bakery_screen.dart';
+import 'barracks_screen.dart';
+import 'canteen_screen.dart';
 import 'game_widgets.dart';
+import 'library_screen.dart';
+import 'mill_screen.dart';
 import 'job_screen.dart';
 import 'pasture_screen.dart';
 import 'practice_screen.dart';
@@ -313,6 +316,27 @@ class _VillageScreenState extends State<VillageScreen>
     );
   }
 
+  /// Goes into a building.
+  Future<void> _enter(Widget screen) async {
+    final army = _progress.army;
+    await Navigator.of(context)
+        .push<void>(MaterialPageRoute(builder: (_) => screen));
+    if (!mounted) return;
+    GameAudio.instance.music(Music.camp);
+    // Whoever was fed celebrates in the square.
+    _feastOver?.cancel();
+    final fed = _progress.army > army;
+    if (fed && !_still) {
+      _feastOver = Timer(const Duration(seconds: 6), () {
+        if (mounted) setState(() => _feast = false);
+      });
+    }
+    setState(() {
+      _news = null;
+      _feast = fed && !_still;
+    });
+  }
+
   Future<void> _teach() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => SchoolScreen(store: widget.store)),
@@ -327,23 +351,6 @@ class _VillageScreenState extends State<VillageScreen>
       MaterialPageRoute(builder: (_) => BakeryScreen(store: widget.store)),
     );
     if (mounted) setState(() => _news = null);
-  }
-
-  void _serve() {
-    widget.store.update((now) => now.serve());
-    GameAudio.instance.play(Sfx.victory);
-    _feastOver?.cancel();
-    if (!_still) {
-      _feastOver = Timer(const Duration(seconds: 6), () {
-        if (mounted) setState(() => _feast = false);
-      });
-    }
-    setState(() {
-      _feast = !_still;
-      _news =
-          'Afiyet olsun! ${_progress.perk(Building.canteen)} köylü doydu ve ordumuza '
-          'katıldı.';
-    });
   }
 
   Future<void> _practice(FoggyPage page) async {
@@ -1168,11 +1175,17 @@ class _VillageScreenState extends State<VillageScreen>
                 if (built) ...[
                   ...switch (building) {
                     Building.library => [
+                      _inside(choose, LibraryScreen(store: widget.store)),
+                      const SizedBox(height: 8),
                       ..._pages(choose),
                       const SizedBox(height: 6),
                       _words(choose),
                     ],
-                    Building.barracks => _units(),
+                    Building.barracks => [
+                      _text(building.purpose),
+                      const SizedBox(height: 10),
+                      _inside(choose, BarracksScreen(store: widget.store)),
+                    ],
                     Building.canteen => _meal(choose),
                     Building.bakery => _oven(choose),
                     Building.school => [
@@ -1180,7 +1193,11 @@ class _VillageScreenState extends State<VillageScreen>
                       const SizedBox(height: 10),
                       GameButton.text('Derse gir', onTap: () => choose(_teach)),
                     ],
-                    Building.mill ||
+                    Building.mill => [
+                      _text(building.purpose),
+                      const SizedBox(height: 10),
+                      _inside(choose, MillScreen(store: widget.store)),
+                    ],
                     Building.market => [_text(building.purpose)],
                   },
                   LevelOffer(
@@ -1231,11 +1248,7 @@ class _VillageScreenState extends State<VillageScreen>
       'Karnı doyan köylüler orduya katılır.',
     ),
     const SizedBox(height: 10),
-    GameButton.text(
-      'Sofra kur',
-      sound: null,
-      onTap: _progress.canServe ? () => choose(_serve) : null,
-    ),
+    _inside(choose, CanteenScreen(store: widget.store)),
   ];
 
   List<Widget> _oven(void Function(VoidCallback) choose) => [
@@ -1250,22 +1263,8 @@ class _VillageScreenState extends State<VillageScreen>
     ),
   ];
 
-  List<Widget> _units() => [
-    for (final unit in Unit.values)
-      Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: _text(
-          _progress.units.contains(unit)
-              ? '${unit.label}: ${unit.power}.'
-              : '${unit.label}: Kışla ${Progress.barracksFor(unit)}. seviyeye '
-                    'çıkınca gelir.',
-        ),
-      ),
-    const Text(
-      'Her bölgede birer kez çağırabilirsin.',
-      style: TextStyle(fontSize: 15, height: 1.3, color: Palette.fog),
-    ),
-  ];
+  Widget _inside(void Function(VoidCallback) choose, Widget screen) =>
+      GameButton.text('İçeri gir', onTap: () => choose(() => _enter(screen)));
 
   Widget _words(void Function(VoidCallback) choose) {
     final (known, all) = wordCount(_progress, _progress.grade!);
