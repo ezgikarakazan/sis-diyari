@@ -13,6 +13,8 @@ enum Medal {
   region('İlk adım', '1 bölge kurtar', 1, _regions),
   castle('Kale fatihi', '1 kale kurtar', 1, _castles),
   land('Diyarın kahramanı', '4 kale kurtar', 4, _castles),
+  horizon('Ufkun ötesi', '7 kale kurtar', 7, _castles),
+  friend('Sis dağıtan', 'Unutturan’ın adını bul', 1, _names),
   harvest('İlk hasat', '1 ekin topla', 1, _picked),
   farmer('Usta çiftçi', '30 ekin topla', 30, _picked),
   sale('İlk satış', 'Pazarda 1 satış', 1, _sold),
@@ -48,6 +50,8 @@ int _drills(Progress p) => p.countOf(Count.drills);
 int _regions(Progress p) => p.regionsFreed;
 int _castles(Progress p) =>
     p.castles.values.where((castle) => castle.freed).length;
+int _names(Progress p) =>
+    p.endingsSeen.where((year) => year > Progress.secondEnding).length;
 int _picked(Progress p) => p.countOf(Count.picked);
 int _sold(Progress p) => p.countOf(Count.sold);
 int _meals(Progress p) => p.countOf(Count.meals);

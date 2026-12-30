@@ -40,7 +40,7 @@ class _JobScreenState extends State<JobScreen>
   var _done = false;
 
   Battle _ask(int turn) {
-    final castles = castlesOf(widget.store.value.grade!);
+    final castles = openSubjects(widget.store.value);
     return widget.store.value.startJob(castles[_random.nextInt(castles.length)])
       ..choose(_questions[turn]);
   }

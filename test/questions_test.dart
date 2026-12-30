@@ -68,8 +68,11 @@ double solve(String id, Question q) {
   };
 }
 
+/// Every castle with questions of its own.
+final all = [...castles, ...laterCastles];
+
 void main() {
-  for (final castle in castles) {
+  for (final castle in all) {
     test('${castle.name}: every topic has all three difficulties', () {
       for (final topic in castle.templates.map((t) => t.topic).toSet()) {
         expect(
@@ -100,7 +103,7 @@ void main() {
 
   test('ids are unique', () {
     final ids = [
-      for (final castle in castles) ...[
+      for (final castle in all) ...[
         castle.id,
         for (final t in castle.templates) t.id,
       ],
@@ -110,7 +113,7 @@ void main() {
 
   test('choices are four, short and of the same casing', () {
     bool capital(String s) => s[0] == s[0].toUpperCase();
-    for (final castle in castles) {
+    for (final castle in all) {
       for (final (id, build) in [
         for (final t in castle.templates) (t.id, t.build),
         ('riddle', castle.riddle),
@@ -122,8 +125,7 @@ void main() {
           expect(q.choices, hasLength(4));
           // A lone capital would give the answer away.
           // Spelling questions are sometimes about that very capital.
-          if ((castle.map == 'words' || castle.map == 'feelings') &&
-              !id.contains('-write-')) {
+          if (!castle.id.startsWith('math') && !id.contains('-write-')) {
             expect(
               q.choices.map(capital).toSet(),
               hasLength(1),
@@ -136,7 +138,7 @@ void main() {
   });
 
   test('at least 60 different questions per castle', () {
-    for (final castle in castles) {
+    for (final castle in all) {
       final seen = {
         for (final t in castle.templates)
           for (var seed = 0; seed < 300; seed++)
@@ -151,7 +153,7 @@ void main() {
 
   /// Every arranged question from every castle.
   Iterable<(String, Question)> arranged() sync* {
-    for (final castle in castles) {
+    for (final castle in all) {
       for (final t in castle.templates) {
         for (var seed = 0; seed < 500; seed++) {
           final q = t.build(Random(seed));

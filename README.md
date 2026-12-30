@@ -14,7 +14,7 @@ Turkish.
 
 | All castles | Putting in order | Village |
 | --- | --- | --- |
-| ![The land map with four castles and three regions still under fog](docs/land.jpg) | ![Four numbers placed in order](docs/order.jpg) | ![The village: a plane drops seeds over the buildings and the field](docs/village.jpg) |
+| ![The land map with six castles free and the harbour still under fog](docs/land.jpg) | ![Four numbers placed in order](docs/order.jpg) | ![The village: a plane drops seeds over the buildings and the field](docs/village.jpg) |
 
 | The farm |
 | --- |
@@ -22,17 +22,21 @@ Turkish.
 
 ## What you can play today
 
-The first chapter is complete for four school years. The first screen asks which
-year the player is in. Each year has four castles in any order, with an opening
-story and a short ending. The year can be changed at camp and progress is kept
+Both chapters are complete for four school years. The first screen asks which
+year the player is in. The first chapter has four castles in any order, with
+an opening story and a short ending. Then two more regions open, and after them
+the harbour, where the story ends. The year can be changed at camp and progress is kept
 for each one. The game runs in landscape.
 
-| Year | Maths | Turkish |
-| --- | --- | --- |
-| 5 | Kesir Köprüsü, Sayı Geçidi | Oyun Meydanı, Duygu Bahçesi |
-| 6 | Çarpan Geçidi, Bilinmeyen Köprüsü | Söz Meydanı, Anlam Bahçesi |
-| 7 | Sıfırın Geçidi, Denge Köprüsü | Kelam Meydanı, Zaman Bahçesi |
-| 8 | Kuvvet Geçidi, Eğim Köprüsü | Cümle Meydanı, Mana Bahçesi |
+| Year | Maths | Turkish | Science | Social studies |
+| --- | --- | --- | --- | --- |
+| 5 | Kesir Köprüsü, Sayı Geçidi | Oyun Meydanı, Duygu Bahçesi | Gölge Kulesi | Kervan Hanı |
+| 6 | Çarpan Geçidi, Bilinmeyen Köprüsü | Söz Meydanı, Anlam Bahçesi | Nabız Kalesi | Pusula Kalesi |
+| 7 | Sıfırın Geçidi, Denge Köprüsü | Kelam Meydanı, Zaman Bahçesi | Mercek Kulesi | Çınar Kalesi |
+| 8 | Kuvvet Geçidi, Eğim Köprüsü | Cümle Meydanı, Mana Bahçesi | Sarmal Kule | Bağımsızlık Kalesi |
+
+The castle at the harbour has no questions of its own. It brings back every topic
+of the year, and each answer counts for the castle the topic comes from.
 
 The topics follow the 2026–27 curriculum. All questions are drafts until a
 teacher approves them.
@@ -65,7 +69,7 @@ How a battle works:
 
 Between battles:
 
-- The land map shows every castle and the regions that wait for a later chapter.
+- The land map shows every castle and the regions that are still closed.
 - Gold builds a library and barracks in the village. The barracks send archers, who
   remove a wrong choice, and shield bearers, who add a shield, once per region
   each.
@@ -108,6 +112,10 @@ Between battles:
 - Every building has three levels. Each one gives more and looks better.
 - Büyük Kuşatma is an exam with one question on every topic. Each answer that is
   right at the first try knocks a stone out of the wall.
+- A teacher can put together a class test: pick the year, the topics and 6, 12 or
+  18 questions, and write the seven-letter code on the board. Everybody who types
+  the code gets the same questions. No account, server or internet is needed, and
+  results stay on the player's own screen.
 - A parents' page shows which topics go well and which need work. It counts first
   tries only, and everything stays on the device.
 - The canteen turns the harvest into meals, and villagers who have eaten join the
@@ -150,13 +158,15 @@ the same picture, larger.
 | `lib/data` | Saving and loading progress |
 | `lib/content` | Castles and question templates |
 | `lib/audio` | Music and sound effects. Silent in tests |
-| `lib/ui` | Screens. `world.dart` draws light, fog and characters, `conquest_map.dart` a castle's map, `land_map_screen.dart` the whole land, `village_screen.dart` the village, field and plane, `job_screen.dart` the village jobs, `pasture_screen.dart` the farm and companions, `market_screen.dart` the market, `library_screen.dart`, `barracks_screen.dart`, `canteen_screen.dart`, `mill_screen.dart` and `bakery_screen.dart` the insides of the buildings, `reading_screen.dart` the texts, `exam_screen.dart` the exam, `report_screen.dart` the parents' page, `duel_view.dart` the question and charge, `arrange_board.dart` matching and ordering, `battlefield.dart` the army and fog creatures |
+| `lib/ui` | Screens. `world.dart` draws light, fog and characters, `conquest_map.dart` a castle's map, `land_map_screen.dart` the whole land, `village_screen.dart` the village, field and plane, `job_screen.dart` the village jobs, `pasture_screen.dart` the farm and companions, `market_screen.dart` the market, `library_screen.dart`, `barracks_screen.dart`, `canteen_screen.dart`, `mill_screen.dart` and `bakery_screen.dart` the insides of the buildings, `reading_screen.dart` the texts, `exam_screen.dart` the exam and class tests, `class_screen.dart` the class codes, `name_screen.dart` the end of the story, `report_screen.dart` the parents' page, `duel_view.dart` the question and charge, `arrange_board.dart` matching and ordering, `battlefield.dart` the army and fog creatures |
 | `tool` | Scripts that generate the pictures and sounds |
 
 Questions are templates that produce new numbers every time, not fixed text.
 When you add a template, also add its solution to `solve` in
 `test/questions_test.dart`; the test checks 1000 samples for exactly one correct
-choice. Word questions draw from lists instead, and tests check their choices. List the
+choice. Science and social studies use
+`conceptTopic`, which makes three levels from one list of terms. Word questions
+draw from lists instead, and tests check their choices. List the
 entries from easy to hard, because their order decides which ones a struggling or
 a confident player sees more often.
 

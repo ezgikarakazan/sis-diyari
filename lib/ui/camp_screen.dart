@@ -10,12 +10,14 @@ import '../domain/question.dart';
 import '../domain/rank.dart';
 import 'battle_screen.dart';
 import 'battlefield.dart';
+import 'class_screen.dart';
 import 'exam_screen.dart';
 import 'game_widgets.dart';
 import 'grade_screen.dart';
 import 'land_map_screen.dart';
 import 'medal_screen.dart';
 import 'report_screen.dart';
+import 'name_screen.dart';
 import 'story_screen.dart';
 import 'theme.dart';
 import 'versus_screen.dart';
@@ -53,7 +55,7 @@ class CampScreen extends StatefulWidget {
 class _CampScreenState extends State<CampScreen> {
   Progress get _progress => widget.store.value;
   int get _grade => _progress.grade!;
-  List<Castle> get castles => castlesOf(_grade);
+  List<Castle> get castles => openCastles(_progress);
   CastleProgress get _record => _progress.castle(_castle.id);
   Castle get _castle => castles[_index];
 
@@ -111,24 +113,34 @@ class _CampScreenState extends State<CampScreen> {
     if (mounted) _endChapter();
   }
 
-  bool get _allFreed => castles.every((c) => _progress.castle(c.id).freed);
+  /// The chapters of this school year that are over, 0 to 2.
+  int get _chapters => _progress.castle(harbourOf(_grade).id).freed
+      ? 2
+      : firstChapterDone(_progress)
+      ? 1
+      : 0;
 
-  /// Plays once, after the last castle.
-  void _endChapter() {
-    if (!_allFreed || _progress.endingsSeen.contains(_grade)) return;
+  /// Each ending plays once by itself, after the last castle of its chapter.
+  Future<void> _endChapter() async {
+    final ending = _chapters == 2 ? _grade + Progress.secondEnding : _grade;
+    if (_chapters == 0 || _progress.endingsSeen.contains(ending)) return;
+    await _playEnding();
+    // Closing the game in the middle brings the story back.
     widget.store.update(
-      (now) => now.copyWith(endingsSeen: {...now.endingsSeen, _grade}),
+      (now) => now.copyWith(endingsSeen: {...now.endingsSeen, ending}),
     );
-    _playEnding();
+    if (mounted) setState(() {});
   }
 
   Future<void> _playEnding() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (context) => StoryScreen.ending(
-          army: _progress.army,
-          onDone: () => Navigator.of(context).pop(),
-        ),
+        builder: (context) {
+          void leave() => Navigator.of(context).pop();
+          return _chapters == 2
+              ? NameScreen(army: _progress.army, onDone: leave)
+              : StoryScreen.ending(army: _progress.army, onDone: leave);
+        },
       ),
     );
     if (mounted) GameAudio.instance.music(Music.camp);
@@ -187,7 +199,7 @@ class _CampScreenState extends State<CampScreen> {
     );
   }
 
-  void _replayStory() => _allFreed ? _playEnding() : _replayOpening();
+  void _replayStory() => _chapters > 0 ? _playEnding() : _replayOpening();
 
   void _replayOpening() => Navigator.of(context).push<void>(
     MaterialPageRoute(
@@ -443,6 +455,7 @@ class _CampScreenState extends State<CampScreen> {
   Future<void> _openExam() => _open(ExamScreen(store: widget.store));
   Future<void> _openWardrobe() => _open(WardrobeScreen(store: widget.store));
   Future<void> _openVersus() => _open(VersusScreen(grade: _grade));
+  Future<void> _openClass() => _open(ClassScreen(store: widget.store));
   Future<void> _openMedals() => _open(MedalScreen(store: widget.store));
 
   Future<void> _openReport() async {
@@ -575,11 +588,12 @@ class _CampScreenState extends State<CampScreen> {
             onTap: _march,
           ),
           Wrap(
-            alignment: WrapAlignment.spaceBetween,
+            alignment: WrapAlignment.spaceAround,
             children: [
               _link('Hikâyeyi izle', _replayStory),
               _link('Baştan başla', _restart),
               _link('Veliler için', _openReport),
+              _link('Sınıf testi', _openClass),
             ],
           ),
         ],

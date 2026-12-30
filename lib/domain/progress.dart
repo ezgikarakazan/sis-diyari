@@ -297,7 +297,8 @@ class Progress {
         if (json['endingSeen'] == true) grades.first,
         if (endings is List)
           for (final grade in grades)
-            if (endings.contains(grade)) grade,
+            for (final ending in [grade, grade + secondEnding])
+              if (endings.contains(ending)) ending,
       },
       muted: json['muted'] == true,
       farm: Farm.fromJson(json['farm']),
@@ -388,6 +389,9 @@ class Progress {
 
   /// School years whose ending has been shown.
   final Set<int> endingsSeen;
+
+  /// Added to a school year in [endingsSeen] for the end of its second chapter.
+  static const secondEnding = 10;
   final bool muted;
   final Farm farm;
 
@@ -640,13 +644,15 @@ class Progress {
   );
 
   /// One question of an exam, on a given topic.
-  Battle startExamQuestion(Castle castle, String topic) => Battle(
-    castle: castle,
-    gold: gold,
-    army: army,
-    securedRegions: BattleRules.pathLength + 1,
-    dueTopics: [topic],
-  );
+  Battle startExamQuestion(Castle castle, String topic, {Random? random}) =>
+      Battle(
+        random: random,
+        castle: castle,
+        gold: gold,
+        army: army,
+        securedRegions: BattleRules.pathLength + 1,
+        dueTopics: [topic],
+      );
 
   /// A single riddle, outside any siege.
   Battle startRiddle(Castle castle) => Battle(
@@ -766,12 +772,15 @@ class Progress {
     final pages = [...this.pages];
     final topic = battle.topic;
     final id = battle.castle.id;
-    final index = pages.indexWhere((p) => p.castleId == id && p.topic == topic);
+    final home = topic == null ? id : battle.castle.homeOf(topic);
+    final index = pages.indexWhere(
+      (p) => p.castleId == home && p.topic == topic,
+    );
     final page = index == -1 ? null : pages[index];
 
     if (topic != null && result == AnswerResult.failed) {
       final missed = FoggyPage(
-        castleId: id,
+        castleId: home,
         topic: topic,
         due: today + 1,
         lostGold: (page?.lostGold ?? 0) + 2 * BattleRules.wrongAnswerGold,
@@ -787,7 +796,7 @@ class Progress {
         battle.reward(page.topic, page.lostGold + bonus);
       } else {
         pages[index] = FoggyPage(
-          castleId: id,
+          castleId: home,
           topic: page.topic,
           due: today + 2,
           lostGold: page.lostGold,
@@ -808,7 +817,7 @@ class Progress {
     final first =
         result == AnswerResult.hint && battle.slips == 1 ||
         result == AnswerResult.correct && battle.slips == 0;
-    final record = topic == null ? null : this.topic(id, topic);
+    final record = topic == null ? null : this.topic(home, topic);
 
     final word = battle.question?.word;
 
@@ -821,7 +830,7 @@ class Progress {
           ? null
           : {
               ...topics,
-              topicKey(id, topic!): TopicRecord(
+              topicKey(home, topic!): TopicRecord(
                 right: record.right + (result == AnswerResult.correct ? 1 : 0),
                 asked: record.asked + 1,
               ),

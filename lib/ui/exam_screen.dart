@@ -3,7 +3,8 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
-import '../content/castles.dart';
+import '../content/class_plan.dart';
+import '../content/lessons.dart';
 import '../data/progress_store.dart';
 import '../domain/battle.dart';
 import '../domain/question.dart';
@@ -16,11 +17,12 @@ import 'world.dart';
 
 /// Büyük Kuşatma: one question on every topic of the school year. Each answer
 /// that is right at the first try knocks a stone out of the wall, and the end
-/// shows which topics to work on.
+/// shows which topics to work on. With a [plan] it is the test of a class.
 class ExamScreen extends StatefulWidget {
-  const ExamScreen({required this.store, this.random, super.key});
+  const ExamScreen({required this.store, this.plan, this.random, super.key});
 
   final ProgressStore store;
+  final ClassPlan? plan;
   final Random? random;
 
   @override
@@ -33,7 +35,7 @@ class _ExamScreenState extends State<ExamScreen>
     vsync: this,
     duration: const Duration(milliseconds: 900),
   );
-  late final List<(Castle, String)> _topics;
+  late final List<(Topic, Difficulty)> _topics;
   late Battle _battle;
   var _turn = 0;
   var _done = false;
@@ -45,11 +47,12 @@ class _ExamScreenState extends State<ExamScreen>
   @override
   void initState() {
     super.initState();
-    _topics = [
-      for (final castle in castlesOf(widget.store.value.grade!))
-        for (final topic in {for (final t in castle.templates) t.topic})
-          (castle, topic),
-    ]..shuffle(widget.random ?? Random());
+    _topics =
+        widget.plan?.questions ??
+        ([
+          for (final topic in openTopics(widget.store.value))
+            (topic, Difficulty.medium),
+        ]..shuffle(widget.random ?? Random()));
     _battle = _ask();
     GameAudio.instance
       ..music(Music.question)
@@ -63,9 +66,12 @@ class _ExamScreenState extends State<ExamScreen>
   }
 
   Battle _ask() {
-    final (castle, topic) = _topics[_turn];
-    return widget.store.value.startExamQuestion(castle, topic)
-      ..choose(Difficulty.medium);
+    final (topic, level) = _topics[_turn];
+    return widget.store.value.startExamQuestion(
+      topic.castle,
+      topic.name,
+      random: widget.plan?.randomFor(_turn),
+    )..choose(level);
   }
 
   void _answered(AnswerResult result) {
@@ -98,9 +104,11 @@ class _ExamScreenState extends State<ExamScreen>
       return;
     }
     _done = true;
-    widget.store.update(
-      (now) => now.finishExam(_right, _topics.length, widget.store.today()),
-    );
+    if (widget.plan == null) {
+      widget.store.update(
+        (now) => now.finishExam(_right, _topics.length, widget.store.today()),
+      );
+    }
     GameAudio.instance
       ..music(Music.camp)
       ..play(Sfx.victory);
@@ -179,10 +187,11 @@ class _ExamScreenState extends State<ExamScreen>
   );
 
   Widget _result() {
-    final weak = [
-      for (final (i, (_, topic)) in _topics.indexed)
-        if (!_results[i]) topic,
-    ];
+    final weak = {
+      for (final (i, (topic, _)) in _topics.indexed)
+        if (!_results[i]) topic.name,
+    };
+    final plan = widget.plan;
     return SafeArea(
       minimum: const EdgeInsets.all(12),
       child: Center(
@@ -205,7 +214,10 @@ class _ExamScreenState extends State<ExamScreen>
                     ),
                   ),
                   Text(
-                    '${_right * BattleRules.examGold} altın kazandın.',
+                    plan == null
+                        ? '${_right * BattleRules.examGold} altın kazandın.'
+                        : 'Sınıf testi ${plan.code}. Bu ekranı öğretmenine '
+                              'gösterebilirsin.',
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 18),
                   ),

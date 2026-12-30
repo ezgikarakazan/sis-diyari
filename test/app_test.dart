@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sis_diyari/audio/game_audio.dart';
 import 'package:sis_diyari/content/castles.dart';
+import 'package:sis_diyari/content/class_plan.dart';
+import 'package:sis_diyari/content/lessons.dart';
 import 'package:sis_diyari/content/fraction_castle.dart';
 import 'package:sis_diyari/content/word_castle.dart';
 import 'package:sis_diyari/data/progress_store.dart';
@@ -1163,6 +1165,70 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  for (final (size, text) in const [
+    (Size(844, 390), 1.0),
+    (Size(568, 320), 1.0),
+    (Size(568, 320), 1.5),
+  ]) {
+    testWidgets('a teacher makes a test and a child takes it, $size $text', (
+      tester,
+    ) async {
+      stopMotion(tester);
+      phone(tester, size: size, text: text);
+      final store = ProgressStore(
+        const Progress(grade: 6, storySeen: true, gold: 7),
+      );
+      await tester.pumpWidget(SisDiyariApp(store: store));
+      await tapOn(tester, find.text('Sınıf testi'));
+      await tapOn(tester, find.textContaining('Öğretmenim'));
+      expect(find.text('Kodu kopyala'), findsNothing);
+      final topics = allTopicsOf(6);
+      for (final i in [0, 13]) {
+        await tester.scrollUntilVisible(
+          find.text(topics[i].name),
+          120,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tapOn(tester, find.text(topics[i].name));
+      }
+      final code = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data ?? '')
+          .firstWhere((t) => ClassPlan.read(t) != null);
+      expect(ClassPlan.read(code)!.topics, {0, 13});
+      await tapOn(tester, find.byTooltip('Geri dön'));
+
+      Future<void> type(String code) async {
+        for (final letter in code.split('')) {
+          await tapOn(tester, find.bySemanticsLabel(letter));
+        }
+      }
+
+      await type('AAAAAAB');
+      await tapOn(tester, find.text('Teste başla'));
+      expect(find.textContaining('açmadı'), findsOneWidget);
+      for (var i = 0; i < 7; i++) {
+        await tapOn(tester, find.bySemanticsLabel('Sil'));
+      }
+      await type(code);
+      await tapOn(tester, find.text('Teste başla'));
+      final asked = <String>{};
+      for (var i = 0; i < 6; i++) {
+        final battle = tester.widget<DuelView>(find.byType(DuelView)).battle;
+        asked.add(battle.topic!);
+        await reply(tester, battle, right: i > 0);
+        if (i == 0) await reply(tester, battle);
+      }
+      expect(asked, {topics[0].name, topics[13].name});
+      expect(find.text('6 soruda 5 doğru'), findsOneWidget);
+      expect(find.textContaining(code), findsOneWidget);
+      expect(store.value.gold, 7);
+      expect(store.value.exams, isEmpty);
+      await tapOn(tester, find.text('Kampa dön'));
+      expect(find.text('6. Diyar, Son Kamp'), findsOneWidget);
+    });
+  }
+
   for (final grade in Progress.grades) {
     testWidgets('year $grade is playable from the story to the ending', (
       tester,
@@ -1171,6 +1237,7 @@ void main() {
       phone(tester, size: const Size(740, 360));
       final store = ProgressStore();
       final four = castlesOf(grade);
+      final others = [...subjectCastlesOf(grade).skip(4), harbourOf(grade)];
       await tester.pumpWidget(SisDiyariApp(store: store));
       await tapOn(tester, find.text('$grade.'));
       for (var i = 0; i < 5; i++) {
@@ -1178,7 +1245,7 @@ void main() {
       }
       await tapOn(tester, find.text('Yola çık!'));
 
-      for (final (turn, castle) in four.indexed) {
+      Future<void> free(int turn, Castle castle) async {
         expect(find.text(castle.name), findsOneWidget);
         await tapOn(tester, find.text('Haritayı aç'));
         final battle = tester
@@ -1202,11 +1269,17 @@ void main() {
         await defeat(tester, battle);
         expect(find.text('${castle.name} kurtuldu!'), findsOneWidget);
         expect(battle.stars, 3);
+        final rank = store.value.rank;
         await tapOn(tester, find.text('Kampa dön'));
-        // Every castle is worth a new rank.
-        await tapOn(tester, find.text('Emret Komutanım!'));
+        if (find.text('Emret Komutanım!').evaluate().isNotEmpty) {
+          expect(find.text(rank.label), findsWidgets);
+          await tapOn(tester, find.text('Emret Komutanım!'));
+        }
       }
 
+      for (final (turn, castle) in four.indexed) {
+        await free(turn, castle);
+      }
       expect(find.textContaining('Dört kalenin kandilleri'), findsOneWidget);
       for (var i = 0; i < 4; i++) {
         await tapOn(tester, find.text('Devam'));
@@ -1219,6 +1292,35 @@ void main() {
         store.value.army,
         BattleRules.startingArmy +
             four.fold(0, (sum, c) => sum + c.villagers + 80),
+      );
+
+      // Now the second chapter is open, with the harbour as its last castle.
+      for (final (turn, castle) in others.indexed) {
+        await free(turn, castle);
+      }
+      expect(find.textContaining('Uzak Liman’ın feneri'), findsOneWidget);
+      for (var i = 0; i < 2; i++) {
+        await tapOn(tester, find.text('Devam'));
+      }
+      await tapOn(tester, find.text('Taşa bak'));
+      await tapOn(tester, find.text('K'));
+      expect(find.textContaining('içimizde yanan'), findsOneWidget);
+      await tapOn(tester, find.widgetWithText(GameButton, 'M'));
+      expect(find.bySemanticsLabel('Taşta yazan: Umut Turan'), findsOneWidget);
+      await tapOn(tester, find.text('Adını ona söyle'));
+      for (var i = 0; i < 3; i++) {
+        await tapOn(tester, find.text('Devam'));
+      }
+      await tapOn(tester, find.text('Kampa dön'));
+      expect(store.value.endingsSeen, {grade, grade + 10});
+      expect(Medal.friend.isEarned(store.value), isTrue);
+      expect(
+        store.value.topics.keys.where((key) => key.contains('harbour')),
+        isEmpty,
+      );
+      expect(
+        store.value.pages.where((page) => page.castleId.contains('harbour')),
+        isEmpty,
       );
 
       // The ending does not play by itself a second time.

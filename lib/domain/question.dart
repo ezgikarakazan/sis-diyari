@@ -160,6 +160,7 @@ class Castle {
     required this.before,
     required this.after,
     this.villagers = 20,
+    this.homes = const {},
   });
 
   final String id;
@@ -185,4 +186,10 @@ class Castle {
 
   /// How many villagers join the army when the castle is freed.
   final int villagers;
+
+  /// For a castle that borrows its questions: the castle each topic is from.
+  final Map<String, String> homes;
+
+  /// The castle whose record a topic belongs to.
+  String homeOf(String topic) => homes[topic] ?? id;
 }

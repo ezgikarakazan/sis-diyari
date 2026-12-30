@@ -24,9 +24,12 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    - assets/images/maps/caravan/
     - assets/images/maps/feelings/
     - assets/images/maps/fraction/
+    - assets/images/maps/harbour/
     - assets/images/maps/land/
+    - assets/images/maps/light/
     - assets/images/maps/numbers/
     - assets/images/maps/words/
     - assets/sounds/

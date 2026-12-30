@@ -148,13 +148,9 @@ class ReportScreen extends StatelessWidget {
     final progress = store.value;
     final grade = progress.grade!;
     final rows = [
-      for (final castle in castlesOf(grade))
+      for (final castle in openSubjects(progress))
         for (final topic in {for (final t in castle.templates) t.topic})
-          (
-            castle.id.startsWith('math') ? 'Matematik' : 'Türkçe',
-            topic,
-            progress.topic(castle.id, topic),
-          ),
+          (subjectOf(castle), topic, progress.topic(castle.id, topic)),
     ];
     final weak = [
       for (final row in rows)
@@ -184,7 +180,7 @@ class ReportScreen extends StatelessWidget {
               'Büyük Kuşatma sonuçları: '
               '${exams.map((e) => '${e.right}/${e.total}').join(', ')}',
             ),
-          for (final subject in ['Matematik', 'Türkçe']) ...[
+          for (final subject in {for (final row in rows) row.$1}) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(4, 8, 0, 4),
               child: Text(

@@ -26,7 +26,7 @@ class LandMapScreen extends StatefulWidget {
 
   final ProgressStore store;
 
-  /// Index among the castles of the player's school year.
+  /// Index among the castles the player can march to.
   final int selected;
 
   @override
@@ -34,7 +34,15 @@ class LandMapScreen extends StatefulWidget {
 }
 
 /// Region on the land map by the name in `Castle.map`.
-const _castleRegions = {'fraction': 1, 'numbers': 2, 'words': 3, 'feelings': 4};
+const _castleRegions = {
+  'fraction': 1,
+  'numbers': 2,
+  'words': 3,
+  'feelings': 4,
+  'light': 5,
+  'caravan': 6,
+  'harbour': 7,
+};
 
 /// Where the two chests of each castle are, clear of every label.
 const _hidden = {
@@ -44,7 +52,7 @@ const _hidden = {
   'feelings': [Offset(.18, .36), Offset(.095, .30)],
 };
 
-/// Regions that wait for a later chapter.
+/// Regions that open once the castles before them are free.
 const _lockedRegions = {5: 'Işıkgöl', 6: 'Kervanyolu', 7: 'Uzak Liman'};
 
 class _LandMapScreenState extends State<LandMapScreen>
@@ -65,7 +73,8 @@ class _LandMapScreenState extends State<LandMapScreen>
 
   static const MapData _data = landMap;
 
-  late final castles = castlesOf(_progress.grade!);
+  late final castles = openCastles(_progress);
+  late final _regions = {for (var i = 0; i < castles.length; i++) _region(i)};
 
   bool _freed(int index) => _progress.castle(castles[index].id).freed;
   int _region(int index) => _castleRegions[castles[index].map]!;
@@ -89,6 +98,7 @@ class _LandMapScreenState extends State<LandMapScreen>
       for (final (regions, name) in giftsOf(castles[index]))
         if (_secured(index) < regions) '$name ($regions bölge)',
     ];
+    if (index >= castlesOf(_progress.grade!).length) return 'Yola çıkalım mı?';
     return waiting.isEmpty
         ? 'Hangi kaleye yürüyelim?'
         : 'Köyümüze kazandıracakları: ${waiting.join(', ')}.';
@@ -124,7 +134,8 @@ class _LandMapScreenState extends State<LandMapScreen>
       for (var i = 0; i < castles.length; i++)
         if (_freed(i)) i,
     ].length;
-    final day = free / castles.length;
+    // The first chapter ends in full daylight, and it stays that way.
+    final day = min(1.0, free / castlesOf(_progress.grade!).length);
     return Scaffold(
       backgroundColor: Color.lerp(
         const Color(0xFF0B2A3C),
@@ -200,25 +211,26 @@ class _LandMapScreenState extends State<LandMapScreen>
                     top: _data.fogRects[r - 1].top * h,
                     width: _data.fogRects[r - 1].width * w,
                     height: _data.fogRects[r - 1].height * h,
-                    // Castles show through, later chapters barely do, and the
+                    // Castles show through, closed regions barely do, and the
                     // fog thins with every freed region.
                     child: layer(
                       'fog_$r',
-                      r <= castles.length ? .82 - .5 * _share(r) : 1,
+                      _regions.contains(r) ? .82 - .5 * _share(r) : 1,
                     ),
                   ),
               for (final MapEntry(key: r, value: name)
                   in _lockedRegions.entries)
-                _place(
-                  _data.centers[r],
-                  Size(w, h),
-                  name,
-                  icon: Icons.lock_rounded,
-                  onTap: () => setState(() {
-                    _locked = name;
-                    _news = null;
-                  }),
-                ),
+                if (!_regions.contains(r))
+                  _place(
+                    _data.centers[r],
+                    Size(w, h),
+                    name,
+                    icon: Icons.lock_rounded,
+                    onTap: () => setState(() {
+                      _locked = name;
+                      _news = null;
+                    }),
+                  ),
               _village(Size(w, h)),
               for (final chest in openChests(_progress, widget.store.today()))
                 _chest(chest, Size(w, h)),
@@ -500,10 +512,11 @@ class _LandMapScreenState extends State<LandMapScreen>
               _news != null
                   ? _news!
                   : _locked != null
-                  ? '$_locked çevresinde sis henüz çok yoğun Komutanım. Oraya '
-                        'sonraki bölümde gideceğiz.'
-                  : free == castles.length
-                  ? 'Dört kale de ışıl ışıl! İstediğimizde yeniden yarışırız.'
+                  ? '$_locked çevresinde sis henüz çok yoğun Komutanım. Yol, '
+                        '${_regions.contains(5) ? 'altı' : 'dört'} kale '
+                        'aydınlanınca açılacak.'
+                  : free == _castleRegions.length
+                  ? 'Yedi kale de ışıl ışıl! İstediğimizde yeniden yarışırız.'
                   : '${castles[_index].name}: ${castles[_index].unit}. '
                         '${_gifts(_index)}',
             ),

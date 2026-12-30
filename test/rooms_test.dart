@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sis_diyari/content/castles.dart';
 import 'package:sis_diyari/content/drills.dart';
 import 'package:sis_diyari/content/gears.dart';
 import 'package:sis_diyari/content/lessons.dart';
@@ -92,10 +93,14 @@ void main() {
   });
 
   testWidgets('the library shows every topic and opens one', (tester) async {
-    final topics = topicsOf(6);
+    final topics = allTopicsOf(6);
     final store = ProgressStore(
       Progress(
         grade: 6,
+        castles: {
+          for (final castle in castlesOf(6))
+            castle.id: const CastleProgress(securedRegions: 9, bestStars: 3),
+        },
         pages: [
           FoggyPage(
             castleId: topics[2].castle.id,
