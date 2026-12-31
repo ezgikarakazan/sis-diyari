@@ -189,3 +189,7 @@ distributed under the [SIL Open Font License](assets/fonts/OFL.txt).
 
 The pictures in `assets/images` were made with generative AI tools and are not
 covered by the MIT licence. Their terms of use will be settled before release.
+
+## Privacy
+
+The game collects nothing. See the [privacy policy](docs/PRIVACY.md).
