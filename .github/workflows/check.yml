@@ -40,6 +40,16 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
 
+      # The bundle for the store. The owner signs it with a key that never
+      # comes here.
+      - run: flutter build appbundle --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sis-diyari-store
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
   windows:
     needs: check
     runs-on: windows-latest

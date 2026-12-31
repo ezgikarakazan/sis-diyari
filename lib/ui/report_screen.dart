@@ -199,6 +199,14 @@ class ReportScreen extends StatelessWidget {
             'Yalnızca ilk denemeler sayılır, ipucuyla bulunan cevap sayılmaz. '
             'Bilgiler bu cihazda kalır, hiçbir yere gönderilmez.',
           ),
+          _note(
+            'Gizlilik politikası: Sis Diyarı hiçbir kişisel bilgi toplamaz. '
+            'Hesap, reklam, satın alma ve takip aracı yoktur. Cihazda yalnızca '
+            'oyunun ilerlemesi saklanır. “Baştan başla” ilerlemeyi, oyunu '
+            'kaldırmak ise bütün kayıtları siler. Cihazda Android yedeklemesi '
+            'açıksa kayıt, kendi Google hesabınıza yedeklenebilir. Metnin '
+            'tamamı oyunun Google Play sayfasındadır.',
+          ),
         ],
       ),
     );
