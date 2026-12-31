@@ -14,7 +14,7 @@ Turkish.
 
 | All castles | Putting in order | Village |
 | --- | --- | --- |
-| ![The land map with the castles free and the harbour still under fog](docs/land.jpg) | ![Four numbers placed in order](docs/order.jpg) | ![The village: a plane drops seeds over the buildings and the field](docs/village.jpg) |
+| ![The land map with four castles free and four regions still under fog](docs/land.jpg) | ![Four numbers placed in order](docs/order.jpg) | ![The village: a plane drops seeds over the buildings and the field](docs/village.jpg) |
 
 | The farm |
 | --- |
@@ -110,10 +110,8 @@ Between battles:
   target, in the canteen bread is shared between two tables, and in the mill a
   big gear is turned as often as the sum says.
 - Every building has three levels. Each one gives more and looks better.
-- Büyük Kuşatma is an exam with one question on every topic. Each answer that is
-  right at the first try knocks a stone out of the wall.
 - Büyük Kuşatma is a mock exam of 20 questions from all subjects, with the result
-  by subject. Training has no end and asks most about the weakest topics.
+  by subject. Each answer that is right at once knocks a stone out of the wall. Training has no end and asks most about the weakest topics.
 - Every Monday brings a quest with three goals. Missing a week costs nothing.
 - In the laboratory the player tries out shadows, levers and floating bodies by
   hand, and then draws a conclusion.
