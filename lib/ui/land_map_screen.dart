@@ -42,6 +42,7 @@ const _castleRegions = {
   'light': 5,
   'caravan': 6,
   'harbour': 7,
+  'tongues': 8,
 };
 
 /// Where the two chests of each castle are, clear of every label.
@@ -53,7 +54,12 @@ const _hidden = {
 };
 
 /// Regions that open once the castles before them are free.
-const _lockedRegions = {5: 'Işıkgöl', 6: 'Kervanyolu', 7: 'Uzak Liman'};
+const _lockedRegions = {
+  5: 'Işıkgöl',
+  6: 'Kervanyolu',
+  8: 'Tercüman Geçidi',
+  7: 'Uzak Liman',
+};
 
 class _LandMapScreenState extends State<LandMapScreen>
     with SingleTickerProviderStateMixin {
@@ -412,7 +418,7 @@ class _LandMapScreenState extends State<LandMapScreen>
     return Positioned(
       left: at.dx * s.width - width / 2,
       // The label sits under the castle.
-      top: at.dy * s.height - (icon == null ? 34 : 32),
+      top: at.dy * s.height - 34,
       width: width,
       child: Semantics(
         button: true,
@@ -431,7 +437,7 @@ class _LandMapScreenState extends State<LandMapScreen>
             // Never smaller than a fingertip.
             padding: icon == null
                 ? const EdgeInsets.only(top: 44)
-                : const EdgeInsets.symmetric(vertical: 12),
+                : const EdgeInsets.symmetric(vertical: 14),
             child: AnimatedBuilder(
               animation: _clock,
               builder: (_, child) => Transform.scale(
@@ -513,10 +519,10 @@ class _LandMapScreenState extends State<LandMapScreen>
                   ? _news!
                   : _locked != null
                   ? '$_locked çevresinde sis henüz çok yoğun Komutanım. Yol, '
-                        '${_regions.contains(5) ? 'altı' : 'dört'} kale '
+                        '${_regions.contains(5) ? 'yedi' : 'dört'} kale '
                         'aydınlanınca açılacak.'
                   : free == _castleRegions.length
-                  ? 'Yedi kale de ışıl ışıl! İstediğimizde yeniden yarışırız.'
+                  ? 'Sekiz kale de ışıl ışıl! İstediğimizde yeniden yarışırız.'
                   : '${castles[_index].name}: ${castles[_index].unit}. '
                         '${_gifts(_index)}',
             ),

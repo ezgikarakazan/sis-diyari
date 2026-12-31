@@ -190,7 +190,7 @@ class _VersusScreenState extends State<VersusScreen>
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: 'Kampa dön',
+                    tooltip: 'Görevlere dön',
                     onPressed: () => Navigator.of(context).pop(),
                     style: IconButton.styleFrom(
                       backgroundColor: const Color(0xD90D242B),
@@ -370,7 +370,7 @@ class _VersusScreenState extends State<VersusScreen>
       children: [
         Expanded(
           child: GameButton.text(
-            'Kampa dön',
+            'Görevlere dön',
             color: const Color(0xFFE9D8AE),
             onTap: () => Navigator.of(context).pop(),
           ),

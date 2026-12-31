@@ -13,7 +13,7 @@ enum Medal {
   region('İlk adım', '1 bölge kurtar', 1, _regions),
   castle('Kale fatihi', '1 kale kurtar', 1, _castles),
   land('Diyarın kahramanı', '4 kale kurtar', 4, _castles),
-  horizon('Ufkun ötesi', '7 kale kurtar', 7, _castles),
+  horizon('Ufkun ötesi', '8 kale kurtar', 8, _castles),
   friend('Sis dağıtan', 'Unutturan’ın adını bul', 1, _names),
   harvest('İlk hasat', '1 ekin topla', 1, _picked),
   farmer('Usta çiftçi', '30 ekin topla', 30, _picked),
@@ -23,6 +23,8 @@ enum Medal {
   baker('Usta fırıncı', '10 tepsi ekmek pişir', 10, _baked),
   herd('Çiftlik sahibi', '6 hayvan al', 6, _animals),
   teacher('Köy öğretmeni', '5 ders ver', 5, _lessons),
+  scientist('Genç bilgin', '6 deney yap', 6, _experiments),
+  loyal('Sadık komutan', '4 haftalık görev bitir', 4, _quests),
   hunter('Hazine avcısı', '4 gizli sandık aç', 4, _chests),
   builder('Köy kurucusu', '5 bina kur', 5, _buildings),
   architect('Baş mimar', '6 kez bina yükselt', 6, _upgrades),
@@ -62,5 +64,7 @@ int _animals(Progress p) =>
 int _buildings(Progress p) => p.buildings.length;
 int _upgrades(Progress p) => p.upgrades.values.fold(0, (sum, n) => sum + n);
 int _lessons(Progress p) => p.countOf(Count.lessons);
+int _experiments(Progress p) => p.countOf(Count.experiments);
+int _quests(Progress p) => p.countOf(Count.quests);
 int _chests(Progress p) => p.chests.length;
 int _exams(Progress p) => p.exams.length;

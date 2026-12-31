@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
 import '../content/class_plan.dart';
-import '../content/lessons.dart';
+import '../content/castles.dart';
+import '../content/exam_plan.dart';
 import '../data/progress_store.dart';
 import '../domain/battle.dart';
-import '../domain/question.dart';
 import 'duel_view.dart';
 import 'game_widgets.dart';
 import 'sprites.dart';
@@ -15,14 +15,21 @@ import 'theme.dart';
 import 'village_widgets.dart';
 import 'world.dart';
 
-/// Büyük Kuşatma: one question on every topic of the school year. Each answer
-/// that is right at the first try knocks a stone out of the wall, and the end
-/// shows which topics to work on. With a [plan] it is the test of a class.
+/// Büyük Kuşatma: a mock exam with every subject mixed. Each answer that is
+/// right at the first try knocks a stone out of the wall, and the end shows
+/// which topics to work on. With a [plan] it is the test of a class, and as
+/// training it goes on for as long as the player likes.
 class ExamScreen extends StatefulWidget {
-  const ExamScreen({required this.store, this.plan, this.random, super.key});
+  const ExamScreen({required this.store, this.plan, this.random, super.key})
+    : training = false;
+
+  const ExamScreen.training({required this.store, this.random, super.key})
+    : training = true,
+      plan = null;
 
   final ProgressStore store;
   final ClassPlan? plan;
+  final bool training;
   final Random? random;
 
   @override
@@ -35,9 +42,13 @@ class _ExamScreenState extends State<ExamScreen>
     vsync: this,
     duration: const Duration(milliseconds: 900),
   );
-  late final List<(Topic, Difficulty)> _topics;
+  late final _random = widget.random ?? Random();
+  late List<Task> _topics = _draw();
   late Battle _battle;
   var _turn = 0;
+
+  /// Rounds of training before this one.
+  var _round = 0;
   var _done = false;
 
   /// Whether each question so far was right at the first try.
@@ -47,17 +58,29 @@ class _ExamScreenState extends State<ExamScreen>
   @override
   void initState() {
     super.initState();
-    _topics =
-        widget.plan?.questions ??
-        ([
-          for (final topic in openTopics(widget.store.value))
-            (topic, Difficulty.medium),
-        ]..shuffle(widget.random ?? Random()));
     _battle = _ask();
     GameAudio.instance
       ..music(Music.question)
       ..play(Sfx.horn);
   }
+
+  List<Task> _draw() => widget.training
+      ? trainingTasks(widget.store.value, _random)
+      : widget.plan?.questions ?? examTasks(widget.store.value, _random);
+
+  /// Another round of training.
+  void _again() => setState(() {
+    _round++;
+    _turn = 0;
+    _done = false;
+    _results.clear();
+    _fall.value = 0;
+    _topics = _draw();
+    _battle = _ask();
+    GameAudio.instance
+      ..music(Music.question)
+      ..play(Sfx.horn);
+  });
 
   @override
   void dispose() {
@@ -104,7 +127,9 @@ class _ExamScreenState extends State<ExamScreen>
       return;
     }
     _done = true;
-    if (widget.plan == null) {
+    if (widget.training) {
+      widget.store.update((now) => now.finishTraining(_right));
+    } else if (widget.plan == null) {
       widget.store.update(
         (now) => now.finishExam(_right, _topics.length, widget.store.today()),
       );
@@ -143,7 +168,7 @@ class _ExamScreenState extends State<ExamScreen>
             scene
           else
             DuelView(
-              key: ValueKey(_turn),
+              key: ValueKey((_round, _turn)),
               battle: _battle,
               practice: true,
               scene: scene,
@@ -163,7 +188,7 @@ class _ExamScreenState extends State<ExamScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         IconButton(
-          tooltip: 'Kampa dön',
+          tooltip: 'Görevlere dön',
           onPressed: () => Navigator.of(context).pop(),
           style: IconButton.styleFrom(
             backgroundColor: const Color(0xD90D242B),
@@ -185,6 +210,43 @@ class _ExamScreenState extends State<ExamScreen>
       ],
     ),
   );
+
+  /// Right answers by school subject, as on an exam sheet.
+  Widget _subjects() {
+    final counts = <String, (int, int)>{};
+    for (final (i, (topic, _)) in _topics.indexed) {
+      final (right, all) = counts[subjectOf(topic.castle)] ?? (0, 0);
+      counts[subjectOf(topic.castle)] = (
+        right + (_results[i] ? 1 : 0),
+        all + 1,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          for (final MapEntry(key: name, value: (right, all)) in counts.entries)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0xFF2F7F86),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                '$name $right/$all',
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
 
   Widget _result() {
     final weak = {
@@ -214,13 +276,16 @@ class _ExamScreenState extends State<ExamScreen>
                     ),
                   ),
                   Text(
-                    plan == null
+                    widget.training
+                        ? '$_right altın kazandın. Devam edelim mi?'
+                        : plan == null
                         ? '${_right * BattleRules.examGold} altın kazandın.'
                         : 'Sınıf testi ${plan.code}. Bu ekranı öğretmenine '
                               'gösterebilirsin.',
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontSize: 18),
                   ),
+                  if (!widget.training) _subjects(),
                   const SizedBox(height: 8),
                   CrowSays(
                     weak.isEmpty
@@ -229,8 +294,12 @@ class _ExamScreenState extends State<ExamScreen>
                               '${weak.join(', ')}.',
                   ),
                   const SizedBox(height: 10),
+                  if (widget.training) ...[
+                    GameButton.text('$trainingLength soru daha', onTap: _again),
+                    const SizedBox(height: 8),
+                  ],
                   GameButton.text(
-                    'Kampa dön',
+                    'Görevlere dön',
                     onTap: () => Navigator.of(context).pop(),
                   ),
                 ],

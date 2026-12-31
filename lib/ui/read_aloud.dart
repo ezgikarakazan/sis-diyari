@@ -6,10 +6,16 @@ import 'theme.dart';
 /// Puts a speaker button next to a question. It is only there when the device
 /// has a Turkish voice.
 class ReadAloud extends StatefulWidget {
-  const ReadAloud(this.text, {required this.child, super.key});
+  const ReadAloud(
+    this.text, {
+    required this.child,
+    this.english = false,
+    super.key,
+  });
 
   final String text;
   final Widget child;
+  final bool english;
 
   @override
   State<ReadAloud> createState() => _ReadAloudState();
@@ -48,7 +54,7 @@ class _ReadAloudState extends State<ReadAloud> {
             children: [
               Expanded(child: child!),
               const SizedBox(width: 6),
-              SpeakButton(widget.text),
+              SpeakButton(widget.text, english: widget.english),
             ],
           ),
   );
@@ -56,9 +62,10 @@ class _ReadAloudState extends State<ReadAloud> {
 
 /// Reads one text aloud, or stops.
 class SpeakButton extends StatelessWidget {
-  const SpeakButton(this.text, {super.key});
+  const SpeakButton(this.text, {this.english = false, super.key});
 
   final String text;
+  final bool english;
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +74,7 @@ class SpeakButton extends StatelessWidget {
       valueListenable: voice.speaking,
       builder: (_, speaking, _) => IconButton(
         tooltip: speaking == text ? 'Sesi durdur' : 'Sesli oku',
-        onPressed: () => voice.toggle(text),
+        onPressed: () => voice.toggle(text, english: english),
         style: IconButton.styleFrom(
           backgroundColor: speaking == text
               ? Palette.lamp

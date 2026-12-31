@@ -31,6 +31,7 @@ flutter:
     - assets/images/maps/land/
     - assets/images/maps/light/
     - assets/images/maps/numbers/
+    - assets/images/maps/tongues/
     - assets/images/maps/words/
     - assets/sounds/
   fonts:

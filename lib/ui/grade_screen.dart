@@ -28,7 +28,7 @@ class _GradeScreenState extends State<GradeScreen> {
   }
 
   void _pick(int grade) {
-    widget.store.update((now) => now.copyWith(grade: grade));
+    widget.store.update((now) => now.inGrade(grade, widget.store.today()));
     widget.onDone();
   }
 

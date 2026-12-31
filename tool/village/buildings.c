@@ -46,3 +46,18 @@ static void school(V p,H*h){base(p,h);V W=v(.93f,.80f,.60f),R=v(.20f,.42f,.72f);
  {V q=rx(ry(sub(p,v(.70f,.30f,.84f)),-.25f),-.15f);for(int i=-1;i<=1;i+=2)P(cap(q,v(.17f*i,.16f,-.02f),v(.21f*i,-.32f,.03f),.018f,.018f),WOOD);P(box(q,v(0,.06f,0),v(.24f,.17f,.018f),.01f),WOOD);P(box(q,v(0,.06f,.012f),v(.21f,.14f,.012f),.005f),v(.10f,.30f,.25f));for(int i=0;i<3;i++)P(cap(q,v(-.13f,.12f-.06f*i,.026f),v(.12f-.09f*(i==2),.12f-.06f*i,.026f),.008f,.008f),WHITE);}
  for(int i=0;i<3;i++)P(box(ry(sub(p,v(-.62f,.04f+.065f*i,.80f)),.3f*i-.2f),v(0,0,0),v(.15f,.030f,.11f),.01f),i==0?RED:i==1?TEAL:AMB);
  bush(p,h,-1.05f,.30f,.12f);bush(p,h,-.34f,.88f,.09f);bush(p,h,1.05f,.12f,.12f);}
+// a round observatory with a copper dome, a telescope and bubbling flasks
+static void flask(V p,H*h,V c,float s,V k){V q=mul(sub(p,c),1/s);put(h,sm(len(sub(q,v(0,.16f,0)))-.15f,cyl(q,v(0,.34f,0),.045f,.10f,.01f),.05f)*s,q.y<.20f?k:v(.86f,.94f,.95f),.7f,.25f);P(tor(q,v(0,.44f,0),.05f,.014f)*s,WHITE);}
+static void lab(V p,H*h){base(p,h);V W=v(.93f,.90f,.84f),D=v(.24f,.62f,.55f);
+ P(cyl(p,v(-.12f,.06f,-.12f),.80f,.06f,.02f),STONE);
+ {V q=sub(p,v(-.12f,.46f,-.12f));P(cyl(q,v(0,0,0),.66f,.40f,.02f),mul(W,.97f+.04f*(sinf(p.y*46)>.6f)));P(tor(q,v(0,.40f,0),.67f,.045f),AMB);
+  V r=ry(sub(p,v(-.12f,.86f,-.12f)),.35f);float dome=mx(len(r)-.64f,-r.y);float a=atan2f(r.x,r.z);P(mx(dome,-box(r,v(0,.45f,.45f),v(.11f,.42f,.50f),.01f)),fabsf(sinf(a*6))<.10f?mul(D,.78f):D);put(h,mx(len(r)-.56f,-r.y),v(.16f,.20f,.34f),.2f,.2f);
+  P(cap(r,v(0,.30f,.20f),v(0,.62f,.82f),.085f,.115f),v(.90f,.62f,.20f));P(cap(r,v(0,.60f,.78f),v(0,.67f,.92f),.13f,.13f),v(.62f,.36f,.12f));}
+ // wing with a porch
+ P(box(p,v(.62f,.30f,.05f),v(.36f,.25f,.38f),.02f),mul(W,1.02f));{V q=ry(sub(p,v(.62f,.54f,.05f)),1.5708f);P(roof(q,v(0,0,0),.46f,.46f,.28f)-.01f,D);}
+ P(box(p,v(.62f,.24f,.44f),v(.12f,.20f,.03f),.02f),DARK);P(len(sub(p,v(.69f,.24f,.48f)))-.018f,AMB);
+ for(int i=0;i<3;i++){float a=.05f+.62f*i-.62f;V q=ry(sub(p,v(-.12f,.46f,-.12f)),a);P(cyl(rx(sub(q,v(0,0,.65f)),1.5708f),v(0,0,0),.15f,.03f,.01f),WOOD);put(h,cyl(rx(sub(q,v(0,0,.67f)),1.5708f),v(0,0,0),.115f,.03f,.01f),GLOW,0,.75f);}
+ // a bench with flasks
+ P(box(p,v(-.30f,.20f,.84f),v(.34f,.025f,.13f),.01f),mul(WOOD,1.3f));for(int i=-1;i<=1;i+=2)P(box(p,v(-.30f+.28f*i,.09f,.84f),v(.03f,.10f,.10f),.01f),WOOD);
+ flask(p,h,v(-.50f,.22f,.84f),.62f,RED);flask(p,h,v(-.28f,.22f,.86f),.75f,TEAL);flask(p,h,v(-.08f,.22f,.84f),.55f,AMB);
+ bush(p,h,-1.02f,.34f,.12f);bush(p,h,.20f,.92f,.09f);bush(p,h,1.06f,.30f,.12f);}

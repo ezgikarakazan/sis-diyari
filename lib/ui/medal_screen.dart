@@ -39,6 +39,8 @@ class _MedalScreenState extends State<MedalScreen> {
     Medal.baker: Icons.bakery_dining_rounded,
     Medal.herd: Icons.pets_rounded,
     Medal.teacher: Icons.cast_for_education_rounded,
+    Medal.scientist: Icons.science_rounded,
+    Medal.loyal: Icons.event_available_rounded,
     Medal.hunter: Icons.key_rounded,
     Medal.builder: Icons.cottage_rounded,
     Medal.architect: Icons.architecture_rounded,

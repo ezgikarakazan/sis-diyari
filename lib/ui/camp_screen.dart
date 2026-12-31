@@ -8,19 +8,18 @@ import '../domain/battle.dart';
 import '../domain/progress.dart';
 import '../domain/question.dart';
 import '../domain/rank.dart';
+import '../domain/week_quest.dart';
 import 'battle_screen.dart';
 import 'battlefield.dart';
-import 'class_screen.dart';
-import 'exam_screen.dart';
 import 'game_widgets.dart';
 import 'grade_screen.dart';
 import 'land_map_screen.dart';
 import 'medal_screen.dart';
+import 'quest_screen.dart';
 import 'report_screen.dart';
 import 'name_screen.dart';
 import 'story_screen.dart';
 import 'theme.dart';
-import 'versus_screen.dart';
 import 'village_screen.dart';
 import 'wardrobe_screen.dart';
 import 'world.dart';
@@ -80,6 +79,76 @@ class _CampScreenState extends State<CampScreen> {
   void initState() {
     super.initState();
     GameAudio.instance.music(Music.camp);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _newSchoolYear());
+  }
+
+  /// Moves the player up when a school year has passed. Only the date on the
+  /// device is needed for it.
+  Future<void> _newSchoolYear() async {
+    if (!mounted) return;
+    final today = widget.store.today();
+    final before = _grade;
+    final next = _progress.gradeOn(today);
+    if (next == before) {
+      // Games from before this was kept start counting now.
+      if (_progress.gradeSince == null) {
+        widget.store.update((now) => now.inGrade(before, today));
+      }
+      return;
+    }
+    widget.store.update((now) => now.inGrade(next, today));
+    setState(() => _index = _firstFoggy(0));
+    GameAudio.instance.play(Sfx.freed);
+    final wrong = await showDialog<bool>(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: SizedBox(
+          width: 460,
+          child: GamePanel(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Artık $next. sınıfsın!',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 30,
+                      height: 1.2,
+                      fontWeight: FontWeight.w800,
+                      color: Palette.lamp,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  CrowSays(
+                    'Okul yılı bitti Komutanım. Önünde yepyeni kaleler var! '
+                    '$before. sınıfta kazandıkların da duruyor.',
+                  ),
+                  const SizedBox(height: 10),
+                  GameButton.text(
+                    'Yeni diyara!',
+                    onTap: () => Navigator.of(context).pop(false),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(true),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(88, 48),
+                    ),
+                    child: const Text(
+                      'Sınıfım bu değil',
+                      style: TextStyle(fontSize: 16),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (wrong == true && mounted) await _changeGrade();
   }
 
   @override
@@ -306,7 +375,7 @@ class _CampScreenState extends State<CampScreen> {
       const SizedBox(height: 6),
       _place(Icons.cottage_rounded, 'Köyüm', _openVillage, news: _villageNews),
       const SizedBox(height: 6),
-      _place(Icons.shield_rounded, 'Büyük Kuşatma', _openExam),
+      _place(Icons.flag_rounded, 'Görevler', _openQuests, news: _questNews),
       const SizedBox(height: 6),
       Wrap(
         spacing: 6,
@@ -325,7 +394,6 @@ class _CampScreenState extends State<CampScreen> {
               _openMedals,
             ),
           ),
-          _round(Icons.groups_rounded, 'İki kişilik yarış', _openVersus),
           SizedBox(
             width: 84,
             child: GameButton(
@@ -452,10 +520,17 @@ class _CampScreenState extends State<CampScreen> {
     setState(() {});
   }
 
-  Future<void> _openExam() => _open(ExamScreen(store: widget.store));
+  Future<void> _openQuests() => _open(QuestScreen(store: widget.store));
+
+  /// A prize that waits, or a quest that has not been looked at.
+  bool get _questNews {
+    final week = _progress.week;
+    return week == null ||
+        week.number != WeekQuest.numberOf(widget.store.today()) ||
+        !week.claimed && week.isDone(_progress);
+  }
+
   Future<void> _openWardrobe() => _open(WardrobeScreen(store: widget.store));
-  Future<void> _openVersus() => _open(VersusScreen(grade: _grade));
-  Future<void> _openClass() => _open(ClassScreen(store: widget.store));
   Future<void> _openMedals() => _open(MedalScreen(store: widget.store));
 
   Future<void> _openReport() async {
@@ -593,7 +668,6 @@ class _CampScreenState extends State<CampScreen> {
               _link('Hikâyeyi izle', _replayStory),
               _link('Baştan başla', _restart),
               _link('Veliler için', _openReport),
-              _link('Sınıf testi', _openClass),
             ],
           ),
         ],

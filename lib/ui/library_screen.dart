@@ -129,7 +129,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
       .345 + (i % half + .5) * .315 / half,
       row == 0 ? .336 : .527,
     );
-    final height = space.size.height * .168;
+    // Many books stand a little smaller, so that they do not overlap.
+    final height = min(
+      space.size.height * .168,
+      space.size.width * .315 / half / .41,
+    );
     final width = space.size.width * .050;
     return Positioned(
       left: foot.dx - width / 2,

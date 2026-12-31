@@ -20,15 +20,20 @@ void main() {
   for (final grade in Progress.grades) {
     test('year $grade: castles open chapter by chapter', () {
       final four = castlesOf(grade);
-      final six = subjectCastlesOf(grade);
-      expect(six.map(subjectOf).toSet(), hasLength(4));
+      final seven = subjectCastlesOf(grade);
+      expect(seven.map(subjectOf).toSet(), hasLength(5));
       expect(openCastles(Progress(grade: grade)), four);
       expect(openCastles(_freed(four.take(3))), four);
-      expect(openCastles(_freed(four)), six);
-      expect(openCastles(_freed(six)), [...six, harbourOf(grade)]);
-      expect(openSubjects(_freed(six)), six);
-      expect(openTopics(_freed(four)), hasLength(18));
-      for (final castle in [...six, harbourOf(grade)]) {
+      expect(openCastles(_freed(four)), seven);
+      expect(openCastles(_freed(seven)), [...seven, harbourOf(grade)]);
+      expect(openSubjects(_freed(seven)), seven);
+      // A harbour freed before the English castle came stays on the map.
+      expect(openCastles(_freed([...seven.take(6), harbourOf(grade)])), [
+        ...seven,
+        harbourOf(grade),
+      ]);
+      expect(openTopics(_freed(four)), hasLength(21));
+      for (final castle in [...seven, harbourOf(grade)]) {
         expect(castleMaps, contains(castle.map));
         expect(castleById(castle.id), same(castle));
       }
@@ -37,8 +42,8 @@ void main() {
     test('year $grade: the harbour has every topic and credits its castle', () {
       final harbour = harbourOf(grade);
       final topics = allTopicsOf(grade);
-      expect(topics.map((t) => t.name).toSet(), hasLength(18));
-      expect(harbour.templates.map((t) => t.topic).toSet(), hasLength(18));
+      expect(topics.map((t) => t.name).toSet(), hasLength(21));
+      expect(harbour.templates.map((t) => t.topic).toSet(), hasLength(21));
       for (final topic in topics) {
         expect(harbour.homeOf(topic.name), topic.castle.id);
       }
@@ -50,8 +55,8 @@ void main() {
         final plan = ClassPlan(
           grade: grade,
           topics: {
-            random.nextInt(18),
-            for (var i = 0; i < 18; i++)
+            random.nextInt(21),
+            for (var i = 0; i < 21; i++)
               if (random.nextBool()) i,
           },
           count: ClassPlan.counts[random.nextInt(3)],
@@ -75,7 +80,7 @@ void main() {
       grade: 6,
       topics: {0, 4, 17},
       count: 12,
-      seed: 77,
+      seed: 7,
     ).code;
     for (var i = 0; i < code.length; i++) {
       for (final letter in ClassPlan.letters.split('')) {

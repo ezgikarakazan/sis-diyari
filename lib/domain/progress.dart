@@ -7,6 +7,7 @@ import 'medal.dart';
 import 'rank.dart';
 import 'ware.dart';
 import 'question.dart';
+import 'week_quest.dart';
 
 /// What the player has achieved in one castle.
 class CastleProgress {
@@ -154,6 +155,14 @@ enum Building {
         'anlatırsın.',
     perks: [8, 12, 16],
     perk: 'Bitirdiğin ders için altın',
+  ),
+  lab(
+    'Laboratuvar',
+    240,
+    'Gölgeyi, kaldıracı ve yüzen cisimleri kendi elinle denersin. Her '
+        'deneyin sonunda bir keşif seni bekler.',
+    perks: [6, 9, 12],
+    perk: 'Bitirdiğin deney için altın',
   );
 
   /// Food for one meal.
@@ -182,7 +191,18 @@ enum Building {
 }
 
 /// Things that are counted, for the badge book.
-enum Count { right, picked, sold, meals, baked, lessons, drills }
+enum Count {
+  right,
+  picked,
+  sold,
+  meals,
+  baked,
+  lessons,
+  drills,
+  experiments,
+  exams,
+  quests,
+}
 
 /// First tries at one topic, for the parents' page.
 class TopicRecord {
@@ -236,6 +256,8 @@ class Progress {
     this.chests = const {},
     this.lockedChests = const {},
     this.read = const {},
+    this.gradeSince,
+    this.week,
   });
 
   /// Missing or odd values fall back to those of a new game.
@@ -352,6 +374,8 @@ class Progress {
         if (json['read'] case final List<Object?> read)
           ...read.whereType<String>(),
       },
+      gradeSince: json['gradeSince'] is int ? json['gradeSince']! as int : null,
+      week: WeekQuest.fromJson(json['week']),
       lockedChests: {
         if (json['lockedChests'] case final Map<String, Object?> locked)
           for (final MapEntry(:key, :value) in locked.entries)
@@ -435,6 +459,15 @@ class Progress {
   /// Villagers who join as well when a meal was shared out right at once.
   static const fairMeal = 2;
 
+  /// The day the school year was chosen or last moved up.
+  final int? gradeSince;
+
+  /// The quest of the week, once it has been looked at.
+  final WeekQuest? week;
+
+  /// Gold for a conclusion that is right at the first try.
+  static const discoveryGold = 3;
+
   static const _examsKept = 20;
 
   int countOf(Count count) => counts[count] ?? 0;
@@ -482,6 +515,7 @@ class Progress {
   /// An exam is over. Every right answer is worth some gold.
   Progress finishExam(int right, int total, int today) => copyWith(
     gold: gold + right * BattleRules.examGold,
+    counts: _counted(Count.exams),
     exams: [
       ...exams.skip(max(0, exams.length + 1 - _examsKept)),
       ExamRecord(day: today, grade: grade!, right: right, total: total),
@@ -604,6 +638,52 @@ class Progress {
   /// A round at the shooting range, with a coin for every first shot that hit.
   Progress finishDrill(int hits) =>
       copyWith(gold: gold + hits, counts: _counted(Count.drills));
+
+  Progress finishExperiment({required bool right}) => copyWith(
+    gold: gold + perk(Building.lab) + (right ? discoveryGold : 0),
+    counts: _counted(Count.experiments),
+  );
+
+  /// A round of training. It pays less than an exam, and has no end.
+  Progress finishTraining(int right) => copyWith(gold: gold + right);
+
+  /// The school year starts anew each summer. The first of July lies safely
+  /// between the last school day and the first.
+  static int schoolYear(int day) {
+    final date = DateTime.utc(1970).add(Duration(days: day));
+    return date.month >= DateTime.july ? date.year : date.year - 1;
+  }
+
+  /// The school year the player should be in on [today]. Year eight is the last
+  /// one the game has.
+  int gradeOn(int today) {
+    final since = gradeSince;
+    final passed = since == null
+        ? 0
+        : max(0, schoolYear(today) - schoolYear(since));
+    return min(grades.last, grade! + passed);
+  }
+
+  Progress inGrade(int grade, int today) =>
+      copyWith(grade: grade, gradeSince: today);
+
+  Progress startWeek(int today) => WeekQuest.numberOf(today) == week?.number
+      ? this
+      : copyWith(week: WeekQuest.start(this, today));
+
+  /// The prize of a finished week, once.
+  Progress claimWeek() {
+    final now = week;
+    if (now == null || now.claimed || !now.isDone(this)) {
+      throw StateError('Nothing to claim');
+    }
+    return copyWith(
+      gold: gold + WeekQuest.gold,
+      farm: farm.addCrate(),
+      counts: _counted(Count.quests),
+      week: now.claim(),
+    );
+  }
 
   Progress turnGears({required bool right}) =>
       copyWith(gold: gold + (right ? gearGold : 1));
@@ -734,6 +814,8 @@ class Progress {
     Set<String>? chests,
     Map<String, int>? lockedChests,
     Set<String>? read,
+    int? gradeSince,
+    WeekQuest? week,
   }) => Progress(
     grade: grade ?? this.grade,
     gold: gold ?? this.gold,
@@ -759,6 +841,8 @@ class Progress {
     chests: chests ?? this.chests,
     lockedChests: lockedChests ?? this.lockedChests,
     read: read ?? this.read,
+    gradeSince: gradeSince ?? this.gradeSince,
+    week: week ?? this.week,
   );
 
   /// Takes over a battle after an answer. Call it once per answer, because it
@@ -855,11 +939,14 @@ class Progress {
   }
 
   /// A new game. Settings and the school year stay as they are.
-  Progress restarted() => Progress(grade: grade, muted: muted);
+  Progress restarted() =>
+      Progress(grade: grade, gradeSince: gradeSince, muted: muted);
 
   Map<String, Object?> toJson() => {
     'version': 1,
     'grade': ?grade,
+    'gradeSince': ?gradeSince,
+    'week': ?week?.toJson(),
     'gold': gold,
     'army': army,
     'castles': {

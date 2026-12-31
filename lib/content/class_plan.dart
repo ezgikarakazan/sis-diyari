@@ -28,8 +28,9 @@ class ClassPlan {
   final int seed;
 
   static const counts = [6, 12, 18];
-  static const seeds = 128;
-  static const _topicSpace = 1 << 18;
+  static const seeds = 16;
+  static const _bits = 21;
+  static const _topicSpace = 1 << _bits;
 
   /// Letters and digits that are hard to mistake for each other. A prime number
   /// of them, so the last letter catches every single slip.
@@ -77,7 +78,7 @@ class ClassPlan {
     if (value >= Progress.grades.length) return null;
     final grade = Progress.grades.elementAt(value);
     final topics = {
-      for (var i = 0; i < 18; i++)
+      for (var i = 0; i < _bits; i++)
         if (mask & (1 << i) != 0) i,
     };
     if (topics.isEmpty || topics.any((i) => i >= allTopicsOf(grade).length)) {

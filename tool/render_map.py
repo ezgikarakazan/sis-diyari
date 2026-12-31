@@ -23,8 +23,10 @@ MAPS=dict(
   biomes='camp mesa dunes village mesa dunes hamlet fields dunes castle'.split(),peaks=[(4,.06,230,-.10,-.05),(3,.05,170,.10,-.09),(5,.06,250,-.12,.00),(9,.055,180,.15,-.02),(9,.045,130,-.15,.02),(1,.05,150,.05,-.11)],roof='C98A2E'),
  harbour=dict(seed=112,centres=shift([(.24,.26),(.54,.18),(.86,.18),(1.16,.26),(1.30,.50),(1.06,.62),(.76,.52),(.42,.56),(.58,.82),(1.02,.86)],.13),river=[(1.12,-.02),(1.13,.10),(1.10,.22),(1.12,.34),(1.10,.46)],grass=('7FA66A','A0C088','5E8C58'),
   biomes='camp pine hamlet harbour autumn village lavender pinevillage harbour castle'.split(),peaks=[(1,.06,240,-.06,-.07),(4,.06,220,.13,-.02),(7,.05,160,-.13,.00),(9,.05,150,.16,-.03)],roof='2F4F7A'),
- land=dict(seed=71,centres=[(.92,.56),(1.22,.33),(1.52,.25),(.62,.32),(.33,.25),(.54,.71),(1.28,.74),(.93,.86)],river=None,castles=[1,2,3,4,5,6,7],
-  biomes='camp castle castle castle castle lake dunes harbour'.split(),roads=[(0,1),(1,2),(0,3),(3,4),(0,5),(0,6),(0,7)],peaks=[(1,.06,240,.15,.02),(2,.07,320,.13,-.02),(2,.055,240,-.02,-.13),(4,.05,120,-.14,.02),(5,.05,110,-.13,.03)],roofs=dict([(1,'4B6E8C'),(2,'A8503A'),(3,'8A5A9E'),(4,'3F7F86'),(5,'3E8FB0'),(6,'C98A2E'),(7,'2F4F7A')])),
+ tongues=dict(seed=131,centres=shift([(.26,.52),(.50,.30),(.80,.19),(1.10,.17),(1.36,.32),(1.40,.60),(1.18,.80),(.88,.82),(.58,.74),(.88,.50)],.10),river=None,grass=('7FB060','A2CB7C','5F9450'),
+  biomes='camp harbour orchard hamlet pine lavender village fields autumn castle'.split(),peaks=[(4,.06,280,.10,-.04),(4,.05,190,-.04,-.10),(3,.045,150,.08,-.07),(9,.045,120,-.15,-.02),(9,.045,130,.16,.01)],roof='4E8A4A'),
+ land=dict(seed=71,centres=[(.92,.56),(1.22,.33),(1.52,.25),(.62,.32),(.33,.25),(.54,.71),(1.28,.74),(.93,.86),(.92,.24)],river=None,castles=[1,2,3,4,5,6,7,8],
+  biomes='camp castle castle castle castle lake dunes harbour castle'.split(),roads=[(0,1),(1,2),(0,3),(3,4),(0,5),(0,6),(0,7),(0,8)],peaks=[(1,.06,240,.15,.02),(2,.07,320,.13,-.02),(2,.055,240,-.02,-.13),(4,.05,120,-.14,.02),(5,.05,110,-.13,.03)],roofs=dict([(1,'4B6E8C'),(2,'A8503A'),(3,'8A5A9E'),(4,'3F7F86'),(5,'3E8FB0'),(6,'C98A2E'),(7,'2F4F7A'),(8,'4E8A4A')])),
 )
 NAME=sys.argv[1] if len(sys.argv)>1 else 'all'
 if NAME=='all':

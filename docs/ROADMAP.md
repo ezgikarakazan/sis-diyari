@@ -82,6 +82,10 @@ an item in the same pull request that finishes it.
     and Uzak Liman with every topic of the year, for years 5 to 8
 28. [x] The Unutturan finds his own name, and the story ends
 29. [x] Class tests with a code, where a teacher picks the topics
+30. [x] English castles for years 5 to 8
+31. [x] A mock exam of 20 questions, training without an end, and a weekly quest
+32. [x] A laboratory with three experiments
+33. [x] The school year moves up by itself each summer
 
 ## To do
 
@@ -92,8 +96,8 @@ stays on the parents' page: never gold, soldiers, water or shorter waiting.
 
 ## Needs a person
 
-- [ ] Teacher approval of all maths, Turkish, science and social studies
-      questions, years 5 to 8, of the market sums, riddles
+- [ ] Teacher approval of all maths, Turkish, science, social studies
+      and English questions, years 5 to 8, of the market sums, riddles
       and recipes, and of the eight library texts
 - [ ] A test on real phones, including an older one
 - [ ] Terms of use for the generated pictures, and the final licence choice

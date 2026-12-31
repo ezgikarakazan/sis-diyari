@@ -63,7 +63,7 @@ class _LoudVoice extends Voice {
   }
 
   @override
-  void speak(String text) => speaking.value = text;
+  void speak(String text, {bool english = false}) => speaking.value = text;
 
   @override
   void stop() => speaking.value = null;
@@ -852,7 +852,8 @@ void main() {
     phone(tester, size: const Size(844, 390));
     final store = ProgressStore(const Progress(grade: 5, storySeen: true));
     await tester.pumpWidget(SisDiyariApp(store: store));
-    await tapOn(tester, find.byTooltip('İki kişilik yarış'));
+    await tapOn(tester, find.text('Görevler'));
+    await tapOn(tester, find.text('İki kişilik yarış'));
     await tapOn(tester, find.bySemanticsLabel('Turuncu takım, 8. sınıf'));
     await tapOn(tester, find.text('Başla!'));
     for (var i = 0; i < 10; i++) {
@@ -870,7 +871,8 @@ void main() {
     }
     expect(find.text('Mavi takım kazandı!'), findsOneWidget);
     expect(store.value.gold, 0);
-    await tapOn(tester, find.text('Kampa dön'));
+    await tapOn(tester, find.text('Görevlere dön'));
+    await tapOn(tester, find.byTooltip('Kampa dön'));
     expect(find.text('Haritayı aç'), findsOneWidget);
   });
 
@@ -1079,9 +1081,10 @@ void main() {
         Progress(grade: grade, gold: 1, storySeen: true),
       );
       await tester.pumpWidget(SisDiyariApp(store: store));
+      await tapOn(tester, find.text('Görevler'));
       await tapOn(tester, find.text('Büyük Kuşatma'));
       final topics = <String>{};
-      for (var i = 0; i < 12; i++) {
+      for (var i = 0; i < 20; i++) {
         final battle = tester.widget<DuelView>(find.byType(DuelView)).battle;
         topics.add('${battle.castle.id}|${battle.topic}');
         // The first is right at the second try, the second is missed.
@@ -1094,9 +1097,12 @@ void main() {
         }
       }
       expect(topics, hasLength(12));
-      expect(find.text('12 soruda 10 doğru'), findsOneWidget);
-      expect(store.value.gold, 1 + 10 * BattleRules.examGold);
-      await tapOn(tester, find.text('Kampa dön'));
+      expect(find.text('20 soruda 18 doğru'), findsOneWidget);
+      expect(store.value.gold, 1 + 18 * BattleRules.examGold);
+      expect(find.textContaining('Matematik '), findsOneWidget);
+      await tapOn(tester, find.text('Görevlere dön'));
+      expect(find.textContaining('En iyin: 18/20'), findsOneWidget);
+      await tapOn(tester, find.byTooltip('Kampa dön'));
 
       await tapOn(tester, find.text('Veliler için'));
       final button = await tester.startGesture(
@@ -1107,8 +1113,8 @@ void main() {
       await button.up();
       await tester.pumpAndSettle();
       expect(find.text('Veli raporu, $grade. sınıf'), findsOneWidget);
-      expect(find.textContaining('12 sorunun 10 tanesi'), findsOneWidget);
-      expect(find.textContaining('10/12'), findsOneWidget);
+      expect(find.textContaining('20 sorunun 18 tanesi'), findsOneWidget);
+      expect(find.textContaining('18/20'), findsOneWidget);
     });
   }
 
@@ -1179,6 +1185,7 @@ void main() {
         const Progress(grade: 6, storySeen: true, gold: 7),
       );
       await tester.pumpWidget(SisDiyariApp(store: store));
+      await tapOn(tester, find.text('Görevler'));
       await tapOn(tester, find.text('Sınıf testi'));
       await tapOn(tester, find.textContaining('Öğretmenim'));
       expect(find.text('Kodu kopyala'), findsNothing);
@@ -1224,7 +1231,8 @@ void main() {
       expect(find.textContaining(code), findsOneWidget);
       expect(store.value.gold, 7);
       expect(store.value.exams, isEmpty);
-      await tapOn(tester, find.text('Kampa dön'));
+      await tapOn(tester, find.text('Görevlere dön'));
+      await tapOn(tester, find.byTooltip('Kampa dön'));
       expect(find.text('6. Diyar, Son Kamp'), findsOneWidget);
     });
   }
@@ -1306,7 +1314,7 @@ void main() {
       await tapOn(tester, find.text('K'));
       expect(find.textContaining('içimizde yanan'), findsOneWidget);
       await tapOn(tester, find.widgetWithText(GameButton, 'M'));
-      expect(find.bySemanticsLabel('Taşta yazan: Umut Turan'), findsOneWidget);
+      expect(find.bySemanticsLabel('Taşta yazan: UMUT'), findsOneWidget);
       await tapOn(tester, find.text('Adını ona söyle'));
       for (var i = 0; i < 3; i++) {
         await tapOn(tester, find.text('Devam'));
