@@ -5,6 +5,7 @@ import 'fraction_map.dart';
 import 'harbour_map.dart';
 import 'light_map.dart';
 import 'numbers_map.dart';
+import 'tongues_map.dart';
 import 'words_map.dart';
 
 /// Castle maps by the name in `Castle.map`.
@@ -16,4 +17,5 @@ const castleMaps = <String, MapData>{
   'light': lightMap,
   'caravan': caravanMap,
   'harbour': harbourMap,
+  'tongues': tonguesMap,
 };

@@ -7,8 +7,8 @@ import 'theme.dart';
 import 'world.dart';
 
 /// The end of the second chapter. The Unutturan has misread his own name on an
-/// old stone, and the player puts one letter right: Unutturan becomes Umut
-/// Turan.
+/// old stone, and the player puts one letter right: Unut, which means "forget",
+/// becomes Umut, which means "hope".
 class NameScreen extends StatefulWidget {
   const NameScreen({required this.army, required this.onDone, super.key});
 
@@ -50,11 +50,10 @@ class _Stone extends StatefulWidget {
 }
 
 class _StoneState extends State<_Stone> {
-  static const _worn = 'UNUTTURAN';
+  static const _worn = 'UNUT';
 
-  /// The letter that was misread, and where the name falls into two.
+  /// The letter that was misread.
   static const _place = 1;
-  static const _gap = 4;
   static const _letters = ['Ç', 'M', 'K', 'Y'];
   static const _right = 'M';
 
@@ -114,8 +113,8 @@ class _StoneState extends State<_Stone> {
                     const SizedBox(height: 12),
                     CrowSays(
                       _found
-                          ? 'Umut Turan! Yıllardır tek bir harf yüzünden '
-                                'kendini Unutturan sanmış.'
+                          ? 'Umut! Yıllardır tek bir harf yüzünden kendini '
+                                'Unutturan sanmış.'
                           : _tried.isEmpty
                           ? 'Taştaki ikinci harf aşınmış, bizimki onu N '
                                 'okumuş. Acaba aslında hangi harfti?'
@@ -164,7 +163,7 @@ class _StoneState extends State<_Stone> {
   Widget _stone() {
     final shown = _last == null ? _worn : _worn.replaceRange(1, 2, _last!);
     return Semantics(
-      label: _found ? 'Taşta yazan: Umut Turan' : 'Taşta yazan: $_worn',
+      label: _found ? 'Taşta yazan: UMUT' : 'Taşta yazan: $_worn',
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -188,13 +187,6 @@ class _StoneState extends State<_Stone> {
           child: Row(
             children: [
               for (final (i, letter) in shown.split('').indexed) ...[
-                if (i == _gap)
-                  AnimatedContainer(
-                    duration: pace(context, 900),
-                    curve: Curves.easeInOutCubic,
-                    width: _found ? 34 : 0,
-                    height: 1,
-                  ),
                 _letter(letter, i == _place),
               ],
             ],

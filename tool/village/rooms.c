@@ -102,3 +102,11 @@ static void school3(V p,H*h){shell(p,h,v(.95f,.86f,.62f),v(.70f,.46f,.26f),0);
 // a wooden gear seen from the front, with a pointer so that turns can be counted
 static void gear(V p,H*h,float n){float a=atan2f(p.y,p.x),r=sqrtf(p.x*p.x+p.y*p.y);float R=1;float u=a/6.2831853f*n;u=fabsf(u-roundf(u))/n*6.2831853f*R;float tooth=mx(mx(u-1.55f/n*1.02f+(r-R)*.45f,fabsf(r-R)-1.35f/n),fabsf(p.z)-.10f);float rim=mx(fabsf(r-R*.86f)-.12f,fabsf(p.z)-.12f);P(sm(tooth,rim,.02f)*.7f,grain(mul(WOOD,1.45f),r*6,a*3));for(int i=0;i<3;i++){float b=i*1.0472f;V q=rz(p,-b);P(box(q,v(0,0,0),v(R*.80f,.075f,.07f),.02f),mul(WOOD,1.1f));}V q=rx(p,1.5708f);P(cyl(q,v(0,0,0),.20f,.16f,.03f),mul(METAL,.9f));P(cyl(q,v(0,.10f,0),.09f,.10f,.02f),DARK);put(h,len(sub(p,v(0,R*.86f,.14f)))-.075f,RED,.4f,.3f);}
 static void spine(V p,H*h,float a){int m=(int)(a+.5f);V c=m==0?RED:m==1?v(.10f,.52f,.58f):m==2?v(.40f,.28f,.66f):v(.96f,.70f,.16f);float r=box(p,v(0,.5f,0),v(.135f,.5f,.30f),.05f);float b=p.y;P(r,(fabsf(b-.84f)<.022f||fabsf(b-.16f)<.022f||fabsf(b-.79f)<.010f||fabsf(b-.21f)<.010f)?(m==3?RED:AMB):c);if(m==3)star(p,h,v(0,.5f,.30f),.24f,0);else put(h,box(rz(sub(p,v(0,.5f,.29f)),.785f),v(0,0,0),v(.05f,.05f,.02f),.01f),CREAM,.2f,0);}
+// the laboratory: a clear wall and a long bench, where the experiments are drawn
+static void lab3(V p,H*h){shell(p,h,v(.80f,.90f,.86f),v(.60f,.42f,.26f),1);
+ for(int s=-1;s<=1;s+=2){shelf(p,h,3.05f*s,-1.72f,.62f,2.35f,4,0);for(int j=0;j<4;j++)for(int i=0;i<3;i++){float x=3.05f*s-.36f+.36f*i,y=.14f+.575f*j;V k=(i+j)%4==0?RED:(i+j)%4==1?TEAL:(i+j)%4==2?AMB:v(.50f,.34f,.72f);if((i*2+j+(s>0))%3)flask(p,h,v(x,y,-1.60f),.72f,k);else{P(cyl(p,v(x,y+.13f,-1.60f),.12f,.13f,.02f),k);P(cyl(p,v(x,y+.28f,-1.60f),.09f,.03f,.01f),WOOD);}}}
+ // star chart high on the wall
+ P(BX(0,2.62f,-1.96f,1.55f,.27f,.03f,.02f),v(.14f,.22f,.40f));for(int i=0;i<9;i++)star(p,h,v(-1.3f+.325f*i,2.62f+.13f*sinf(i*2.3f),-1.93f),.07f+.03f*(i%3),0);
+ // bench
+ P(BX(0,.70f,-.35f,2.35f,.05f,.52f,.02f),grain(mul(WOOD,1.5f),p.z*3,p.x));P(BX(0,.35f,-.40f,2.22f,.32f,.42f,.02f),fabsf(p.x/.74f-roundf(p.x/.74f))<.025f?mul(WOOD,.7f):v(.30f,.58f,.56f));for(int i=-2;i<=2;i++)P(len(sub(p,v(.74f*i+.37f,.42f,.04f)))-.035f,AMB);
+ hanging(p,h,-1.9f,-.2f);hanging(p,h,1.9f,-.2f);}

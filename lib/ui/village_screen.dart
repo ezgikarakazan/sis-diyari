@@ -15,6 +15,7 @@ import 'bakery_screen.dart';
 import 'barracks_screen.dart';
 import 'canteen_screen.dart';
 import 'game_widgets.dart';
+import 'lab_screen.dart';
 import 'library_screen.dart';
 import 'mill_screen.dart';
 import 'job_screen.dart';
@@ -299,6 +300,8 @@ class _VillageScreenState extends State<VillageScreen>
           'Fırınımız tütüyor! ${Farm.wheatPerBatch} buğday getir, birlikte '
               'ekmek yapalım.',
         Building.school => 'Okulumuz açıldı! Zil çaldı, öğretmenimiz sensin.',
+        Building.lab =>
+          'Laboratuvarımız hazır! Gel, gölgeyi ve kaldıracı deneyelim.',
         Building.market => '',
       };
     });
@@ -447,12 +450,9 @@ class _VillageScreenState extends State<VillageScreen>
       Building.mill: .905,
     };
     final hill = house * .66;
-    final school = Rect.fromLTWH(
-      w * .413 - hill / 2,
-      y(.455) - hill * .94,
-      hill,
-      hill,
-    );
+    Rect onHill(double x) =>
+        Rect.fromLTWH(w * x - hill / 2, y(.455) - hill * .94, hill, hill);
+    final back = {Building.school: onHill(.358), Building.lab: onHill(.470)};
     return Stack(
       key: _stage,
       fit: StackFit.expand,
@@ -475,9 +475,11 @@ class _VillageScreenState extends State<VillageScreen>
                 excludeFromSemantics: true,
               ),
             ),
-        // The school stands further back, on the hill.
-        Positioned.fromRect(rect: school, child: _house(Building.school)),
-        Positioned.fromRect(rect: school, child: _sign(Building.school)),
+        // The school and the laboratory stand further back, on the hill.
+        for (final MapEntry(key: building, value: rect) in back.entries) ...[
+          Positioned.fromRect(rect: rect, child: _house(building)),
+          Positioned.fromRect(rect: rect, child: _sign(building)),
+        ],
         for (final MapEntry(key: building, value: x) in places.entries)
           Positioned(
             left: w * x - house / 2,
@@ -1192,6 +1194,11 @@ class _VillageScreenState extends State<VillageScreen>
                       _text(building.purpose),
                       const SizedBox(height: 10),
                       GameButton.text('Derse gir', onTap: () => choose(_teach)),
+                    ],
+                    Building.lab => [
+                      _text(building.purpose),
+                      const SizedBox(height: 10),
+                      _inside(choose, LabScreen(store: widget.store)),
                     ],
                     Building.mill => [
                       _text(building.purpose),

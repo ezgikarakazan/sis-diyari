@@ -8,6 +8,7 @@ import 'grade7_maths.dart';
 import 'grade7_turkish.dart';
 import 'grade8_maths.dart';
 import 'grade8_turkish.dart';
+import 'english_castles.dart';
 import 'harbour_castles.dart';
 import 'number_castle.dart';
 import 'science_castles.dart';
@@ -36,8 +37,13 @@ final castles = <Castle>[
   insightCastle,
 ];
 
-/// The science and social studies castles of the second chapter.
-final laterCastles = <Castle>[...scienceCastles, ...socialCastles];
+/// The science, social studies and English castles of the second chapter. Class
+/// codes depend on the order, so new ones go to the end.
+final laterCastles = <Castle>[
+  ...scienceCastles,
+  ...socialCastles,
+  ...englishCastles,
+];
 
 /// The first chapter of one school year.
 List<Castle> castlesOf(int grade) => [
@@ -73,7 +79,9 @@ List<Castle> openSubjects(Progress progress) => firstChapterDone(progress)
 /// opens.
 List<Castle> openCastles(Progress progress) => [
   ...openSubjects(progress),
-  if (_allFreed(progress, subjectCastlesOf(progress.grade!)))
+  // A harbour that is free stays open, even when a new castle appears.
+  if (_allFreed(progress, subjectCastlesOf(progress.grade!)) ||
+      progress.castle(harbourOf(progress.grade!).id).freed)
     harbourOf(progress.grade!),
 ];
 
@@ -81,6 +89,7 @@ List<Castle> openCastles(Progress progress) => [
 String subjectOf(Castle castle) => switch (castle.id) {
   final id when id.startsWith('math') => 'Matematik',
   final id when id.startsWith('science') => 'Fen Bilimleri',
+  final id when id.startsWith('english') => 'İngilizce',
   final id when id.startsWith('social') =>
     castle.grade == 8 ? 'İnkılap Tarihi' : 'Sosyal Bilgiler',
   _ => 'Türkçe',

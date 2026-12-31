@@ -462,8 +462,8 @@ class _TeacherScreenState extends State<TeacherScreen> {
           Text(
             code == null
                 ? 'En az bir konu seçince kod burada çıkar.'
-                : 'Kodu tahtaya yazın. Öğrenciler kampta Sınıf testi '
-                      'düğmesine dokunup kodu girer. Herkese aynı sorular '
+                : 'Kodu tahtaya yazın. Öğrenciler Görevler sayfasında '
+                      'Sınıf testi düğmesine dokunup kodu girer. Herkese aynı sorular '
                       'gelir, sonucu kendi ekranında görür.'
                       '${_topics.length > _count ? ' $_count soru için ${_topics.length} konu çok: ${_topics.length - _count} konudan soru gelmez.' : ''}',
             style: const TextStyle(fontSize: 14.5, height: 1.3),

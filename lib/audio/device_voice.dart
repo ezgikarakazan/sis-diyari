@@ -17,6 +17,18 @@ class DeviceVoice extends Voice {
   /// Browsers on Android write the language with an underscore.
   static const _names = ['tr-TR', if (kIsWeb) 'tr_TR'];
 
+  String _turkish = _names.first;
+  static const _english = 'en-US';
+  var _inEnglish = false;
+
+  /// Falls back to Turkish on a device without an English voice.
+  Future<void> _use({required bool english}) async {
+    if (english == _inEnglish) return;
+    if (english && await _tts.isLanguageAvailable(_english) != true) return;
+    await _tts.setLanguage(english ? _english : _turkish);
+    _inEnglish = english;
+  }
+
   Future<void> _prepare() async {
     try {
       _tts
@@ -28,6 +40,7 @@ class DeviceVoice extends Voice {
         for (final name in _names) {
           if (await _tts.isLanguageAvailable(name) != true) continue;
           await _tts.setLanguage(name);
+          _turkish = name;
           // A little slower than usual, for listeners who read along.
           if (!kIsWeb) await _tts.setSpeechRate(.45);
           available.value = true;
@@ -43,7 +56,7 @@ class DeviceVoice extends Voice {
   void _ended() => speaking.value = null;
 
   @override
-  void speak(String text) {
+  void speak(String text, {bool english = false}) {
     final busy = speaking.value != null;
     speaking.value = text;
     unawaited(
@@ -55,7 +68,10 @@ class DeviceVoice extends Voice {
           await Future<void>.delayed(const Duration(milliseconds: 150));
         }
         speaking.value = text;
-        await _tts.speak(Voice.spoken(text));
+        await _use(english: english);
+        await _tts.speak(
+          english ? text.replaceAll('___', ', ,') : Voice.spoken(text),
+        );
       }),
     );
   }

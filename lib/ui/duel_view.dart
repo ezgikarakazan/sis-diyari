@@ -889,14 +889,22 @@ class _DuelViewState extends State<DuelView> with TickerProviderStateMixin {
     ),
   );
 
+  /// An English question is read in English, and only its English part.
+  bool get _english =>
+      _battle.castle.homeOf(_battle.topic ?? '').startsWith('english') &&
+      !_question.scene.contains(RegExp('[çğışöüÇĞİŞÖÜ]'));
+
   Widget _ask() => ReadAloud(
-    [
-      _question.scene,
-      _question.prompt,
-      if (!_question.lock)
-        for (final (i, choice) in _question.choices.indexed)
-          _question.arranged ? '$choice.' : '${'ABCD'[i]}: $choice.',
-    ].join(' '),
+    english: _english,
+    _english
+        ? _question.scene
+        : [
+            _question.scene,
+            _question.prompt,
+            if (!_question.lock)
+              for (final (i, choice) in _question.choices.indexed)
+                _question.arranged ? '$choice.' : '${'ABCD'[i]}: $choice.',
+          ].join(' '),
     child: _asked(),
   );
 

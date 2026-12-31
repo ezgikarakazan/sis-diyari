@@ -14,7 +14,7 @@ Turkish.
 
 | All castles | Putting in order | Village |
 | --- | --- | --- |
-| ![The land map with six castles free and the harbour still under fog](docs/land.jpg) | ![Four numbers placed in order](docs/order.jpg) | ![The village: a plane drops seeds over the buildings and the field](docs/village.jpg) |
+| ![The land map with the castles free and the harbour still under fog](docs/land.jpg) | ![Four numbers placed in order](docs/order.jpg) | ![The village: a plane drops seeds over the buildings and the field](docs/village.jpg) |
 
 | The farm |
 | --- |
@@ -24,16 +24,16 @@ Turkish.
 
 Both chapters are complete for four school years. The first screen asks which
 year the player is in. The first chapter has four castles in any order, with
-an opening story and a short ending. Then two more regions open, and after them
+an opening story and a short ending. Then three more regions open, and after them
 the harbour, where the story ends. The year can be changed at camp and progress is kept
 for each one. The game runs in landscape.
 
-| Year | Maths | Turkish | Science | Social studies |
-| --- | --- | --- | --- | --- |
-| 5 | Kesir Köprüsü, Sayı Geçidi | Oyun Meydanı, Duygu Bahçesi | Gölge Kulesi | Kervan Hanı |
-| 6 | Çarpan Geçidi, Bilinmeyen Köprüsü | Söz Meydanı, Anlam Bahçesi | Nabız Kalesi | Pusula Kalesi |
-| 7 | Sıfırın Geçidi, Denge Köprüsü | Kelam Meydanı, Zaman Bahçesi | Mercek Kulesi | Çınar Kalesi |
-| 8 | Kuvvet Geçidi, Eğim Köprüsü | Cümle Meydanı, Mana Bahçesi | Sarmal Kule | Bağımsızlık Kalesi |
+| Year | Maths | Turkish | Science | Social studies | English |
+| --- | --- | --- | --- | --- | --- |
+| 5 | Kesir Köprüsü, Sayı Geçidi | Oyun Meydanı, Duygu Bahçesi | Gölge Kulesi | Kervan Hanı | Merhaba Kulesi |
+| 6 | Çarpan Geçidi, Bilinmeyen Köprüsü | Söz Meydanı, Anlam Bahçesi | Nabız Kalesi | Pusula Kalesi | Rüzgâr Kulesi |
+| 7 | Sıfırın Geçidi, Denge Köprüsü | Kelam Meydanı, Zaman Bahçesi | Mercek Kulesi | Çınar Kalesi | Tercüman Kulesi |
+| 8 | Kuvvet Geçidi, Eğim Köprüsü | Cümle Meydanı, Mana Bahçesi | Sarmal Kule | Bağımsızlık Kalesi | Elçi Kulesi |
 
 The castle at the harbour has no questions of its own. It brings back every topic
 of the year, and each answer counts for the castle the topic comes from.
@@ -112,6 +112,13 @@ Between battles:
 - Every building has three levels. Each one gives more and looks better.
 - Büyük Kuşatma is an exam with one question on every topic. Each answer that is
   right at the first try knocks a stone out of the wall.
+- Büyük Kuşatma is a mock exam of 20 questions from all subjects, with the result
+  by subject. Training has no end and asks most about the weakest topics.
+- Every Monday brings a quest with three goals. Missing a week costs nothing.
+- In the laboratory the player tries out shadows, levers and floating bodies by
+  hand, and then draws a conclusion.
+- On the first of July the game moves on to the next school year by itself, using
+  only the date on the device. The player can change it back.
 - A teacher can put together a class test: pick the year, the topics and 6, 12 or
   18 questions, and write the seven-letter code on the board. Everybody who types
   the code gets the same questions. No account, server or internet is needed, and

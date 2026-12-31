@@ -11,16 +11,17 @@ class Voice {
   /// What is being read now, if anything.
   final ValueNotifier<String?> speaking = ValueNotifier(null);
 
-  void speak(String text) {}
+  void speak(String text, {bool english = false}) {}
 
   void stop() {}
 
   /// Reads [text], or stops when it is being read already.
-  void toggle(String text) => speaking.value == text ? stop() : speak(text);
+  void toggle(String text, {bool english = false}) =>
+      speaking.value == text ? stop() : speak(text, english: english);
 
   /// Signs as they are said.
   static String spoken(String text) => text
-      .replaceAll(RegExp(r'\( *\)|…(?=\s)|▢'), ' boşluk ')
+      .replaceAll(RegExp(r'\( *\)|…(?=\s)|▢|___'), ' boşluk ')
       .replaceAllMapped(
         RegExp(r'(\d+) tam (\d+)/(\d+)'),
         (m) => '${m[1]} tam ${m[2]} bölü ${m[3]}',

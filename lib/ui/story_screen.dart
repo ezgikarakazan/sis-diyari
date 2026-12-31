@@ -175,8 +175,8 @@ const _harbour = [
     sound: Sfx.freed,
   ),
   _Beat(
-    'Bu taşı tanıyorum… Üstünde benim adım yazıyor. Ama okuyunca içim hiç '
-    'ısınmıyor.',
+    'Bu taşı tanıyorum… Üstünde benim adım yazıyor: UNUT. Ama okuyunca '
+    'içim hiç ısınmıyor.',
     speaker: 'Unutturan',
     light: .4,
     fog: .5,
@@ -196,8 +196,8 @@ const _harbour = [
 
 const _farewell = [
   _Beat(
-    'Umut… Umut Turan. Benim adım bu! Ben bu limanın fener bekçisiydim.',
-    speaker: 'Umut Turan',
+    'Umut… Benim adım Umut! Ben bu limanın fener bekçisiydim.',
+    speaker: 'Umut',
     light: .85,
     fog: .1,
     camera: .3,
@@ -207,7 +207,7 @@ const _farewell = [
   _Beat(
     'Bir gece adımı unuttum. Sormaya utandım, sustum. Sustukça sis büyüdü, '
     'bütün diyarı kapladı.',
-    speaker: 'Umut Turan',
+    speaker: 'Umut',
     light: .8,
     fog: .15,
     camera: .3,
@@ -225,7 +225,7 @@ const _farewell = [
     commander: 1,
   ),
   _Beat(
-    'Yedi kalenin yedi kandili de yanıyor. Diyarda herkes biliyor: Unutan '
+    'Sekiz kalenin sekiz kandili de yanıyor. Diyarda herkes biliyor: Unutan '
     'sorar, soran öğrenir.',
     light: 1,
     fog: 0,
