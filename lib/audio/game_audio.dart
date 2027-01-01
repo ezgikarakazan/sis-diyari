@@ -52,5 +52,8 @@ class GameAudio {
   /// Switches the music, null stops it. The same track does not restart.
   void music(Music? track) {}
 
+  /// Turns the music down while somebody speaks.
+  void lowerMusic({required bool low}) {}
+
   void toggleMute() => muted.value = !muted.value;
 }

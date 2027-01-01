@@ -10,6 +10,7 @@ import 'package:sis_diyari/content/fraction_castle.dart';
 import 'package:sis_diyari/content/word_castle.dart';
 import 'package:sis_diyari/data/progress_store.dart';
 import 'package:sis_diyari/audio/voice.dart';
+import 'package:sis_diyari/ui/name_screen.dart';
 import 'package:sis_diyari/content/chests.dart';
 import 'package:sis_diyari/domain/battle.dart';
 import 'package:sis_diyari/domain/companion.dart';
@@ -62,8 +63,13 @@ class _LoudVoice extends Voice {
     available.value = true;
   }
 
+  Role? role;
+
   @override
-  void speak(String text, {bool english = false}) => speaking.value = text;
+  void speak(String text, {bool english = false, Role role = Role.narrator}) {
+    this.role = role;
+    speaking.value = text;
+  }
 
   @override
   void stop() => speaking.value = null;
@@ -668,6 +674,59 @@ void main() {
     // And back to the village from there.
     await tapOn(tester, find.bySemanticsLabel('Köyüm'));
     expect(find.bySemanticsLabel('Değirmen, kilitli'), findsOneWidget);
+  });
+
+  testWidgets('everybody in the story speaks in a voice of their own', (
+    tester,
+  ) async {
+    final silent = Voice.instance;
+    final voice = Voice.instance = _LoudVoice();
+    addTearDown(() => Voice.instance = silent);
+    stopMotion(tester);
+    phone(tester, size: const Size(844, 390));
+    var done = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(),
+        home: NameScreen(army: 50, onDone: () => done = true),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final roles = <Role?>[voice.role];
+    expect(voice.speaking.value, contains('feneri yandı'));
+    Future<void> next(String label) async {
+      await tapOn(tester, find.text(label));
+      roles.add(voice.role);
+    }
+
+    await next('Devam');
+    await next('Devam');
+    await tapOn(tester, find.text('Taşa bak'));
+    expect(voice.speaking.value, isNull);
+    await tapOn(tester, find.textContaining('ikinci harf'));
+    expect(voice.speaking.value, contains('ikinci harf'));
+    await tapOn(tester, find.widgetWithText(GameButton, 'M'));
+    expect(voice.speaking.value, isNull);
+    await next('Adını ona söyle');
+    expect(voice.speaking.value, contains('Benim adım Umut'));
+    GameAudio.instance.toggleMute();
+    expect(voice.speaking.value, isNull);
+    GameAudio.instance.toggleMute();
+    expect(voice.speaking.value, isNotNull);
+    await next('Devam');
+    await next('Devam');
+    await next('Devam');
+    expect(roles, [
+      Role.narrator,
+      Role.keeper,
+      Role.crow,
+      Role.umut,
+      Role.umut,
+      Role.crow,
+      Role.narrator,
+    ]);
+    await tapOn(tester, find.text('Kampa dön'));
+    expect(done, isTrue);
   });
 
   testWidgets('a question is read aloud and its word is kept', (tester) async {

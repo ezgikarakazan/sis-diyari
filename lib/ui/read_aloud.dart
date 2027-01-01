@@ -60,6 +60,64 @@ class _ReadAloudState extends State<ReadAloud> {
   );
 }
 
+/// What the crow says can be heard by tapping on it. There is no button for it,
+/// because screen readers read the text themselves.
+class CrowVoice extends StatefulWidget {
+  const CrowVoice(this.text, {required this.child, super.key});
+
+  final String text;
+  final Widget child;
+
+  @override
+  State<CrowVoice> createState() => _CrowVoiceState();
+}
+
+class _CrowVoiceState extends State<CrowVoice> {
+  final _voice = Voice.instance;
+
+  /// What this crow last said. Another reader may have the same text.
+  String? _said;
+
+  void _tap() {
+    _said = widget.text;
+    _voice.toggle(widget.text, role: Role.crow);
+  }
+
+  void _hush() {
+    final said = _said;
+    if (said == null || _voice.speaking.value != said) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_voice.speaking.value == said) _voice.stop();
+    });
+  }
+
+  @override
+  void didUpdateWidget(CrowVoice old) {
+    super.didUpdateWidget(old);
+    if (old.text != widget.text) _hush();
+  }
+
+  @override
+  void dispose() {
+    _hush();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: _voice.available,
+    child: widget.child,
+    builder: (_, available, child) => available
+        ? GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            excludeFromSemantics: true,
+            onTap: _tap,
+            child: child,
+          )
+        : child!,
+  );
+}
+
 /// Reads one text aloud, or stops.
 class SpeakButton extends StatelessWidget {
   const SpeakButton(this.text, {this.english = false, super.key});

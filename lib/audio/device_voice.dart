@@ -14,6 +14,10 @@ class DeviceVoice extends Voice {
 
   final _tts = FlutterTts();
 
+  /// A little slower than usual, for listeners who read along. Browsers count
+  /// the pace in another way.
+  static const _pace = kIsWeb ? 1.0 : .45;
+
   /// Browsers on Android write the language with an underscore.
   static const _names = ['tr-TR', if (kIsWeb) 'tr_TR'];
 
@@ -41,8 +45,6 @@ class DeviceVoice extends Voice {
           if (await _tts.isLanguageAvailable(name) != true) continue;
           await _tts.setLanguage(name);
           _turkish = name;
-          // A little slower than usual, for listeners who read along.
-          if (!kIsWeb) await _tts.setSpeechRate(.45);
           available.value = true;
           return;
         }
@@ -56,7 +58,7 @@ class DeviceVoice extends Voice {
   void _ended() => speaking.value = null;
 
   @override
-  void speak(String text, {bool english = false}) {
+  void speak(String text, {bool english = false, Role role = Role.narrator}) {
     final busy = speaking.value != null;
     speaking.value = text;
     unawaited(
@@ -69,6 +71,8 @@ class DeviceVoice extends Voice {
         }
         speaking.value = text;
         await _use(english: english);
+        await _tts.setPitch(role.pitch);
+        await _tts.setSpeechRate(_pace * role.pace);
         await _tts.speak(
           english ? text.replaceAll('___', ', ,') : Voice.spoken(text),
         );

@@ -24,7 +24,10 @@ Future<void> main() async {
   final audio = DeviceAudio();
   audio.muted.value = store.value.muted;
   GameAudio.instance = audio;
-  Voice.instance = DeviceVoice();
+  final voice = Voice.instance = DeviceVoice();
+  voice.speaking.addListener(
+    () => audio.lowerMusic(low: voice.speaking.value != null),
+  );
   runApp(SisDiyariApp(store: store));
 }
 

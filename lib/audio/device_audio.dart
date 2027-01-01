@@ -23,6 +23,9 @@ class DeviceAudio extends GameAudio with WidgetsBindingObserver {
   Music? _playing;
   var _changing = false;
 
+  /// Part of the usual volume of the music.
+  var _level = 1.0;
+
   /// Browsers block audio until the first tap. Music started too early hangs,
   /// so on the web we wait for the sound of that first tap.
   var _unlocked = !kIsWeb;
@@ -66,6 +69,14 @@ class DeviceAudio extends GameAudio with WidgetsBindingObserver {
   }
 
   @override
+  void lowerMusic({required bool low}) {
+    _level = low ? .3 : 1;
+    if (_playing case final track? when !_changing) {
+      unawaited(_quietly(() => _musicPlayer.setVolume(track.volume * _level)));
+    }
+  }
+
+  @override
   void toggleMute() {
     _unlocked = true;
     super.toggleMute();
@@ -86,7 +97,7 @@ class DeviceAudio extends GameAudio with WidgetsBindingObserver {
         if (target == _playing) return;
         if (_playing case final old?) {
           for (var i = _fadeSteps - 1; i >= 0; i--) {
-            await _musicPlayer.setVolume(old.volume * i / _fadeSteps);
+            await _musicPlayer.setVolume(old.volume * _level * i / _fadeSteps);
             await Future<void>.delayed(const Duration(milliseconds: 35));
           }
           await _musicPlayer.stop();
@@ -96,7 +107,7 @@ class DeviceAudio extends GameAudio with WidgetsBindingObserver {
         await _musicPlayer
             .play(
               AssetSource('sounds/${target!.file}.mp3'),
-              volume: target.volume,
+              volume: target.volume * _level,
             )
             .timeout(const Duration(seconds: 5));
         _playing = target;
