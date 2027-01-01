@@ -1,6 +1,21 @@
 import 'package:flutter/foundation.dart';
 
-/// Reads questions aloud. Silent as is; the device's own voice is plugged in by
+/// Who speaks. Everybody has the device's voice, in a tone of their own.
+enum Role {
+  narrator(1, 1),
+  crow(1.5, 1.08),
+  keeper(.62, .84),
+  umut(.86, .94);
+
+  const Role(this.pitch, this.pace);
+
+  final double pitch;
+
+  /// How fast, next to the usual pace.
+  final double pace;
+}
+
+/// Reads questions and the story aloud. Silent as is; the device's own voice is plugged in by
 /// [main], so tests do not need the plugin.
 class Voice {
   static Voice instance = Voice();
@@ -11,13 +26,15 @@ class Voice {
   /// What is being read now, if anything.
   final ValueNotifier<String?> speaking = ValueNotifier(null);
 
-  void speak(String text, {bool english = false}) {}
+  void speak(String text, {bool english = false, Role role = Role.narrator}) {}
 
   void stop() {}
 
   /// Reads [text], or stops when it is being read already.
-  void toggle(String text, {bool english = false}) =>
-      speaking.value == text ? stop() : speak(text, english: english);
+  void toggle(String text, {bool english = false, Role role = Role.narrator}) =>
+      speaking.value == text
+      ? stop()
+      : speak(text, english: english, role: role);
 
   /// Signs as they are said.
   static String spoken(String text) => text

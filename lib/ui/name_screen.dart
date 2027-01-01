@@ -91,7 +91,7 @@ class _StoneState extends State<_Stone> {
                 lantern: open,
                 actors: [
                   Placed(
-                    Actor.keeper,
+                    _found ? Actor.umut : Actor.keeper,
                     foot: view.at(.88, .98),
                     height: .62 * view.scale,
                   ),

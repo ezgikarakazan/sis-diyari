@@ -94,7 +94,8 @@ Between battles:
   fractions.
 - Idioms, proverbs and words that were answered correctly go into a word book in
   the library.
-- Questions can be read aloud with the device's own Turkish voice.
+- The story is told aloud, and the crow speaks when it is tapped. Questions can be
+  read aloud too. All of it uses the device's own voice.
 - A giant waits at the gate of every castle. It falls after three riddles, and
   between them it throws fog balls to catch and stamps waves to jump over.
 - Better barracks bring a rider, a healer and an engineer to the archer and the

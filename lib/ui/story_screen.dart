@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
+import '../audio/voice.dart';
 import '../domain/battle.dart';
 import 'battlefield.dart';
 import 'game_widgets.dart';
@@ -221,6 +222,7 @@ const _farewell = [
     fog: 0,
     camera: .62,
     lantern: 1,
+    keeper: 1,
     crow: 1,
     commander: 1,
   ),
@@ -231,6 +233,7 @@ const _farewell = [
     fog: 0,
     camera: .3,
     lantern: 1,
+    keeper: 1,
     crow: 1,
     commander: 1,
     army: 1,
@@ -243,12 +246,14 @@ class StoryScreen extends StatefulWidget {
   /// The story that opens the game.
   const StoryScreen({required this.onDone, super.key})
     : _beats = _opening,
+      _keeper = Actor.keeper,
       _lastLabel = 'Yola çık!',
       _soldiers = BattleRules.startingArmy;
 
   /// The end of the first chapter, once every castle is free.
   const StoryScreen.ending({required this.onDone, required int army, super.key})
     : _beats = _ending,
+      _keeper = Actor.keeper,
       _lastLabel = 'Kampa dön',
       _soldiers = army;
 
@@ -258,6 +263,7 @@ class StoryScreen extends StatefulWidget {
     required int army,
     super.key,
   }) : _beats = _harbour,
+       _keeper = Actor.keeper,
        _lastLabel = 'Taşa bak',
        _soldiers = army;
 
@@ -267,11 +273,15 @@ class StoryScreen extends StatefulWidget {
     required int army,
     super.key,
   }) : _beats = _farewell,
+       _keeper = Actor.umut,
        _lastLabel = 'Kampa dön',
        _soldiers = army;
 
   final List<_Beat> _beats;
   final String _lastLabel;
+
+  /// How the Unutturan looks in this part.
+  final Actor _keeper;
   final int _soldiers;
 
   final VoidCallback onDone;
@@ -299,6 +309,28 @@ class _StoryScreenState extends State<StoryScreen>
     Curves.easeInOutCubic.transform(_move.value),
   );
 
+  final _voice = Voice.instance;
+
+  /// Tells this moment of the story in the voice of whoever speaks. Somebody
+  /// with a screen reader hears the text already.
+  void _tell() {
+    if (!_voice.available.value ||
+        GameAudio.instance.muted.value ||
+        MediaQuery.accessibleNavigationOf(context)) {
+      return _voice.stop();
+    }
+    final beat = _beats[_index];
+    _voice.speak(
+      beat.text,
+      role: switch (beat.speaker) {
+        'Mürekkep' => Role.crow,
+        'Unutturan' => Role.keeper,
+        'Umut' => Role.umut,
+        _ => Role.narrator,
+      },
+    );
+  }
+
   void _next() {
     if (_last) return widget.onDone();
     setState(() {
@@ -311,12 +343,19 @@ class _StoryScreenState extends State<StoryScreen>
     } else {
       _move.forward(from: 0);
     }
+    _tell();
   }
 
   @override
   void initState() {
     super.initState();
     GameAudio.instance.music(Music.camp);
+    GameAudio.instance.muted.addListener(_tell);
+    // The device may need a moment to find its voice.
+    _voice.available.addListener(_tell);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _tell();
+    });
   }
 
   @override
@@ -327,6 +366,13 @@ class _StoryScreenState extends State<StoryScreen>
 
   @override
   void dispose() {
+    GameAudio.instance.muted.removeListener(_tell);
+    _voice.available.removeListener(_tell);
+    // By then the next part of the story may be speaking.
+    final said = _beats[_index].text;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_voice.speaking.value == said) _voice.stop();
+    });
     _move.dispose();
     super.dispose();
   }
@@ -468,8 +514,12 @@ class _StoryScreenState extends State<StoryScreen>
             ),
       actors: [
         Placed(
-          Actor.keeper,
-          foot: at(.62 + (1 - b.keeper) * .2, .76),
+          widget._keeper,
+          // He makes room for the commander.
+          foot: at(
+            lerpDouble(.62, .87, b.commander)! + (1 - b.keeper) * .2,
+            .76,
+          ),
           height: .66 * k,
           opacity: b.keeper * .95,
         ),

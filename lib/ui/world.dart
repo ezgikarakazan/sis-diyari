@@ -20,6 +20,7 @@ enum Actor {
   commander('commander', 556 / 929, lantern: Offset(.377, .537)),
   foggy('foggy', 846 / 816),
   keeper('keeper', 794 / 926),
+  umut('umut', 794 / 926, lantern: Offset(.713, .543)),
   giant('giant', 1, frames: 4),
   fox('fox', 423 / 480),
   owl('owl', 283 / 396);
@@ -265,7 +266,8 @@ class _WorldState extends State<World> with SingleTickerProviderStateMixin {
       Actor.owl => (.55 + sin(beat * 21) * .10, sin(beat * 17) * .06, 0),
       // Its feet are a little above the edge of the picture.
       Actor.giant => (-.08, 0, sin(beat * 13) * .012),
-      Actor.keeper => (.03 + sin(beat * 11) * .02, sin(beat * 7) * .015, 0),
+      Actor.keeper ||
+      Actor.umut => (.03 + sin(beat * 11) * .02, sin(beat * 7) * .015, 0),
     };
     final left = p.foot.dx * s.width - w / 2;
     final top = p.foot.dy * s.height - h * (1 + lift);

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../audio/game_audio.dart';
 import '../domain/question.dart';
+import 'read_aloud.dart';
 import 'theme.dart';
 
 /// Returns zero when motion is turned off.
@@ -222,66 +223,69 @@ class CrowSays extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     liveRegion: true,
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 50,
-          height: 50,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: Palette.lamp, width: 3),
-            gradient: const RadialGradient(
-              colors: [Color(0xFF7FA9A6), Palette.night],
-            ),
-          ),
-          child: ClipOval(
-            child: Transform.scale(
-              scale: 2.1,
-              alignment: const Alignment(.62, -.86),
-              child: Image.asset(
-                'assets/images/crow.webp',
-                fit: BoxFit.contain,
-                excludeFromSemantics: true,
+    child: CrowVoice(
+      text,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: Palette.lamp, width: 3),
+              gradient: const RadialGradient(
+                colors: [Color(0xFF7FA9A6), Palette.night],
               ),
             ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
-            decoration: const BoxDecoration(
-              color: Palette.paper,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(4),
-                topRight: Radius.circular(18),
-                bottomLeft: Radius.circular(18),
-                bottomRight: Radius.circular(18),
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  text,
-                  style: const TextStyle(
-                    color: Palette.ink,
-                    fontSize: 16,
-                    height: 1.25,
-                    fontWeight: FontWeight.w600,
-                  ),
+            child: ClipOval(
+              child: Transform.scale(
+                scale: 2.1,
+                alignment: const Alignment(.62, -.86),
+                child: Image.asset(
+                  'assets/images/crow.webp',
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
                 ),
-                if (bar case final b?) ...[
-                  const SizedBox(height: 8),
-                  FractionBar(b),
-                ],
-              ],
+              ),
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 10),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 7, 12, 8),
+              decoration: const BoxDecoration(
+                color: Palette.paper,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(4),
+                  topRight: Radius.circular(18),
+                  bottomLeft: Radius.circular(18),
+                  bottomRight: Radius.circular(18),
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    text,
+                    style: const TextStyle(
+                      color: Palette.ink,
+                      fontSize: 16,
+                      height: 1.25,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (bar case final b?) ...[
+                    const SizedBox(height: 8),
+                    FractionBar(b),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }

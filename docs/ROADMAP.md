@@ -86,6 +86,8 @@ an item in the same pull request that finishes it.
 31. [x] A mock exam of 20 questions, training without an end, and a weekly quest
 32. [x] A laboratory with three experiments
 33. [x] The school year moves up by itself each summer
+34. [x] The story and the crow speak with the device's own voice, everybody in a
+    tone of their own, and Umut has a picture of his own
 
 ## To do
 
@@ -102,5 +104,5 @@ stays on the parents' page: never gold, soldiers, water or shorter waiting.
 - [ ] A test on real phones, including an older one
 - [ ] Terms of use for the generated pictures, and the final licence choice
 - [ ] Pictures for the bridge engineer, Kesir Köprüsü and Sözvadi
-- [ ] A name for the store, a signing key and a store account
+- [ ] The store page, its forms and the closed test
 - [ ] A trial with 5–10 children, with their parents' permission
